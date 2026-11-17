@@ -73,7 +73,7 @@ class TeacherAgendaTest extends TestCase
             ->where('blocks.0.agenda_id', null));
     }
 
-    public function test_a_break_gap_or_different_class_starts_another_block(): void
+    public function test_missing_lesson_and_different_class_still_start_another_block(): void
     {
         $context = $this->schedule();
         $this->entry($context['assignment'], 4, '09:50', '10:30');
@@ -82,9 +82,126 @@ class TeacherAgendaTest extends TestCase
         $this->entry($otherAssignment, 7, '11:50', '12:30');
 
         $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
-            ->has('blocks', 4)->where('blocks.0.snapshot.lesson_end', 3)
-            ->where('blocks.1.snapshot.lesson_start', 4)->where('blocks.1.snapshot.lesson_end', 4)
-            ->where('blocks.2.snapshot.lesson_start', 6)->where('blocks.3.snapshot.lesson_start', 7));
+            ->has('blocks', 3)->where('blocks.0.snapshot.lesson_end', 4)
+            ->where('blocks.1.snapshot.lesson_start', 6)->where('blocks.1.snapshot.lesson_end', 6)
+            ->where('blocks.2.snapshot.lesson_start', 7));
+    }
+
+    public function test_friday_lessons_across_the_official_break_form_one_saved_agenda(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 5, '10:30', '11:10', 'friday');
+        $this->entry($context['assignment'], 6, '11:30', '12:10', 'friday');
+        $this->entry($context['assignment'], 7, '12:10', '12:50', 'friday');
+
+        $blocks = $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-23')
+            ->viewData('page')['props']['blocks'];
+
+        $this->assertCount(1, $blocks);
+        $this->assertSame(5, $blocks[0]['snapshot']['lesson_start']);
+        $this->assertSame(7, $blocks[0]['snapshot']['lesson_end']);
+        $this->assertSame('10:30', $blocks[0]['snapshot']['start_time']);
+        $this->assertSame('12:50', $blocks[0]['snapshot']['end_time']);
+
+        $form = $this->get('/guru/agenda/create?date=2026-10-23&block_key='.$blocks[0]['block_key'])
+            ->assertOk()->viewData('page')['props']['agenda'];
+        $this->post('/guru/agenda', $this->payload($form))->assertRedirect();
+
+        $agenda = TeacherAgenda::query()->sole();
+        $this->assertSame($blocks[0]['block_key'], $agenda->block_key);
+        $this->assertSame(5, $agenda->schedule_snapshot['lesson_start']);
+        $this->assertSame(7, $agenda->schedule_snapshot['lesson_end']);
+        $this->assertSame('10:30', $agenda->schedule_snapshot['start_time']);
+        $this->assertSame('12:50', $agenda->schedule_snapshot['end_time']);
+    }
+
+    public function test_monday_lessons_across_the_official_break_form_one_block(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 3, '08:50', '09:30');
+        $this->entry($context['assignment'], 4, '09:50', '10:30');
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
+            ->has('blocks', 1)
+            ->where('blocks.0.snapshot.lesson_start', 3)
+            ->where('blocks.0.snapshot.lesson_end', 4));
+    }
+
+    public function test_consecutive_lessons_with_a_non_official_gap_remain_separate(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 3, '09:31', '10:11');
+        $this->entry($context['assignment'], 4, '10:12', '10:52');
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
+            ->has('blocks', 2)
+            ->where('blocks.0.snapshot.lesson_start', 3)
+            ->where('blocks.1.snapshot.lesson_start', 4));
+    }
+
+    public function test_missing_lesson_number_prevents_joining_across_an_official_break(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 5, '10:30', '11:10', 'friday');
+        $this->entry($context['assignment'], 7, '12:10', '12:50', 'friday');
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-23')->assertInertia(fn ($page) => $page
+            ->has('blocks', 2)
+            ->where('blocks.0.snapshot.lesson_start', 5)
+            ->where('blocks.1.snapshot.lesson_start', 7));
+    }
+
+    public function test_different_subjects_remain_separate_across_an_official_break(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 3, '08:50', '09:30');
+        $subject = Subject::factory()->create();
+        $relation = TeacherSubject::factory()->create(['teacher_id' => $context['teacher']->id, 'subject_id' => $subject->id]);
+        $assignment = $context['assignment']->replicate();
+        $assignment->fill(['subject_id' => $subject->id, 'teacher_subject_id' => $relation->id, 'subject_code' => $subject->code, 'subject_name' => $subject->name]);
+        $assignment->save();
+        $this->entry($assignment, 4, '09:50', '10:30');
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
+            ->has('blocks', 2)
+            ->where('blocks.0.snapshot.subject_id', $context['assignment']->subject_id)
+            ->where('blocks.1.snapshot.subject_id', $subject->id));
+    }
+
+    public function test_different_plans_remain_separate_across_an_official_break(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 3, '08:50', '09:30');
+        $plan = SchedulePlan::factory()->create(['academic_period_id' => $context['period']->id, 'status' => 'published', 'created_by' => $context['user']->id]);
+        $assignment = $this->assignment($plan, $context['period'], $context['rombel'], $context['teacher']);
+        $this->entry($assignment, 4, '09:50', '10:30');
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
+            ->has('blocks', 2)
+            ->where('blocks.0.snapshot.lesson_end', 3)
+            ->where('blocks.1.snapshot.lesson_start', 4));
+    }
+
+    public function test_an_intervening_configured_activity_is_not_an_official_break_transition(): void
+    {
+        $context = $this->schedule();
+        $context['plan']->entries()->delete();
+        $this->entry($context['assignment'], 3, '08:50', '09:30');
+        $this->entry($context['assignment'], 4, '09:50', '10:30');
+        $rows = config('schedule.weekdays.monday_thursday');
+        array_splice($rows, 3, 1, [['type' => 'activity', 'start' => '09:30', 'end' => '09:50']]);
+        config(['schedule.weekdays.monday_thursday' => $rows]);
+
+        $this->actingAs($context['user'])->get('/guru/agenda?date=2026-10-19')->assertInertia(fn ($page) => $page
+            ->has('blocks', 2)
+            ->where('blocks.0.snapshot.lesson_end', 3)
+            ->where('blocks.1.snapshot.lesson_start', 4));
     }
 
     public function test_overlapping_entries_from_another_grade_do_not_split_a_teaching_block(): void
@@ -448,11 +565,11 @@ class TeacherAgendaTest extends TestCase
         ]);
     }
 
-    private function entry(ScheduleTeachingAssignment $assignment, int $number, string $start, string $end): void
+    private function entry(ScheduleTeachingAssignment $assignment, int $number, string $start, string $end, string $day = 'monday'): void
     {
         ScheduleEntry::query()->create([
             ...$assignment->only(['schedule_plan_id', 'academic_period_id', 'rombel_id', 'subject_id', 'teacher_id', 'subject_code', 'subject_name', 'teacher_name', 'rombel_code']),
-            'teaching_assignment_id' => $assignment->id, 'day' => 'monday',
+            'teaching_assignment_id' => $assignment->id, 'day' => $day,
             'lesson_number' => $number, 'start_time' => $start, 'end_time' => $end,
         ]);
     }

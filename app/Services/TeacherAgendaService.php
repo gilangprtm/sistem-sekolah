@@ -33,6 +33,8 @@ final class TeacherAgendaService
             ->where('day', $day)
             ->whereHas('schedulePlan', fn ($query) => $query->where('status', 'published'))
             ->orderBy('lesson_number')->orderBy('id')->get();
+        $schedule = collect(config('schedule.days', []))->firstWhere('key', $day)['schedule'] ?? null;
+        $scheduleRows = is_string($schedule) ? config('schedule.weekdays.'.$schedule, []) : [];
         $groups = [];
         foreach ($entries->groupBy(fn (ScheduleEntry $entry): string => implode('|', [
             $entry->schedule_plan_id, $entry->rombel_id, $entry->subject_id,
@@ -41,7 +43,8 @@ final class TeacherAgendaService
             foreach ($assignmentEntries->sortBy('lesson_number') as $entry) {
                 $continues = $previous !== null
                     && $entry->lesson_number === $previous->lesson_number + 1
-                    && $entry->start_time === $previous->end_time;
+                    && ($entry->start_time === $previous->end_time
+                        || $this->hasOfficialBreakBetween($previous, $entry, $scheduleRows));
                 if (! $continues) {
                     $groups[] = [$entry];
                 } else {
@@ -82,6 +85,29 @@ final class TeacherAgendaService
 
             return ['block_key' => $key, 'snapshot' => $snapshot];
         }, $groups);
+    }
+
+    /** @param array<int, array<string, mixed>> $scheduleRows */
+    private function hasOfficialBreakBetween(ScheduleEntry $previous, ScheduleEntry $next, array $scheduleRows): bool
+    {
+        foreach ($scheduleRows as $index => $row) {
+            $break = $scheduleRows[$index + 1] ?? null;
+            $lesson = $scheduleRows[$index + 2] ?? null;
+
+            if (($row['type'] ?? null) === 'lesson'
+                && ($row['number'] ?? null) === $previous->lesson_number
+                && ($row['end'] ?? null) === $previous->end_time
+                && ($break['type'] ?? null) === 'break'
+                && ($break['start'] ?? null) === $previous->end_time
+                && ($break['end'] ?? null) === $next->start_time
+                && ($lesson['type'] ?? null) === 'lesson'
+                && ($lesson['number'] ?? null) === $next->lesson_number
+                && ($lesson['start'] ?? null) === $next->start_time) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return array{block_key: string, snapshot: array<string, mixed>, students: array<int, array<string, mixed>>, context_token: string} */
