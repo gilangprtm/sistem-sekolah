@@ -7,6 +7,7 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { formatWitaDateTime } from '@/lib/date-time';
 import { formatRupiah } from '@/lib/utils';
@@ -74,17 +75,20 @@ const periodOptions: { value: Period; label: string }[] = [
 const transactionColumns: DataTableColumn<Transaction>[] = [
     {
         id: 'time',
+        sortKey: 'time',
         header: 'Waktu',
         cell: (transaction) => formatWitaDateTime(transaction.created_at),
         cellClassName: 'whitespace-nowrap',
     },
     {
         id: 'student',
+        sortKey: 'student',
         header: 'Siswa',
         cell: (transaction) => transaction.full_name,
     },
     {
         id: 'total',
+        sortKey: 'total',
         header: 'Total',
         headerClassName: 'text-right',
         cell: (transaction) => formatRupiah(transaction.total),
@@ -94,11 +98,13 @@ const transactionColumns: DataTableColumn<Transaction>[] = [
 const topBuyerColumns: DataTableColumn<TopBuyer>[] = [
     {
         id: 'student',
+        sortKey: 'student',
         header: 'Siswa',
         cell: (buyer) => buyer.full_name,
     },
     {
         id: 'transactions',
+        sortKey: 'transactions',
         header: 'Transaksi',
         headerClassName: 'text-right',
         cell: (buyer) => buyer.transactions,
@@ -106,6 +112,7 @@ const topBuyerColumns: DataTableColumn<TopBuyer>[] = [
     },
     {
         id: 'total',
+        sortKey: 'total',
         header: 'Total',
         headerClassName: 'text-right',
         cell: (buyer) => formatRupiah(buyer.total),
@@ -115,17 +122,20 @@ const topBuyerColumns: DataTableColumn<TopBuyer>[] = [
 const topItemColumns: DataTableColumn<TopItem>[] = [
     {
         id: 'item',
+        sortKey: 'item',
         header: 'Barang',
         cell: (item) => item.name,
         cellClassName: 'font-medium',
     },
     {
         id: 'unit',
+        sortKey: 'unit',
         header: 'Satuan',
         cell: (item) => item.satuan,
     },
     {
         id: 'quantity',
+        sortKey: 'quantity',
         header: 'Terjual',
         headerClassName: 'text-right',
         cell: (item) => item.quantity,
@@ -133,6 +143,7 @@ const topItemColumns: DataTableColumn<TopItem>[] = [
     },
     {
         id: 'total',
+        sortKey: 'total',
         header: 'Total',
         headerClassName: 'text-right',
         cell: (item) => formatRupiah(item.total),
@@ -152,9 +163,12 @@ export default function KantinDashboard({
     );
     const [selectedBuyers, setSelectedBuyers] = useState<number[]>([]);
     const [selectedItems, setSelectedItems] = useState<number[]>([]);
+    const transactionSort = useTableSort('transactions', 'transaction_page');
+    const buyerSort = useTableSort('buyers', 'buyer_page');
+    const itemSort = useTableSort('sold_items', 'item_page');
 
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kantin/dashboard', params, {
+        router.get('/kantin/dashboard', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -289,6 +303,7 @@ export default function KantinDashboard({
                             columns={transactionColumns}
                             getRowKey={(transaction) => transaction.id}
                             emptyState="Belum ada transaksi pada periode ini."
+                            sort={transactionSort}
                             selection={{
                                 selectedKeys: selectedTransactions,
                                 onSelectionChange: setSelectedTransactions,
@@ -327,6 +342,7 @@ export default function KantinDashboard({
                             data={topBuyers.data}
                             columns={topBuyerColumns}
                             getRowKey={(buyer) => buyer.id}
+                            sort={buyerSort}
                             emptyState="Belum ada data pembeli."
                             selection={{
                                 selectedKeys: selectedBuyers,
@@ -366,6 +382,7 @@ export default function KantinDashboard({
                             data={topItems.data}
                             columns={topItemColumns}
                             getRowKey={(item) => item.id}
+                            sort={itemSort}
                             emptyState="Belum ada barang terjual."
                             selection={{
                                 selectedKeys: selectedItems,

@@ -28,6 +28,7 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import {
     formatWitaDate,
@@ -461,11 +462,12 @@ export default function CounselingNotesIndex({
     const [deleting, setDeleting] = useState(false);
     const deletion = useHttp<Record<string, never>, { deleted: boolean }>({});
     const confirm = useConfirmation();
+    const sort = useTableSort('counseling');
     const navigate = (page = 1, perPage = notes.per_page, query = search) => {
         setSelectedNotes([]);
         router.get(
             index.url(),
-            { search: query, page, per_page: perPage },
+            preserveTableSort({ search: query, page, per_page: perPage }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -516,23 +518,27 @@ export default function CounselingNotesIndex({
     const columns: DataTableColumn<Note>[] = [
         {
             id: 'date',
+            sortKey: 'date',
             header: 'Tanggal Konseling',
             cell: (note) =>
                 formatWitaDate(`${note.counseling_date}T00:00:00+08:00`),
         },
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Siswa',
             cell: (note) => note.student.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'nisn',
+            sortKey: 'nisn',
             header: 'NISN',
             cell: (note) => note.student.nisn ?? '-',
         },
         {
             id: 'author',
+            sortKey: 'author',
             header: 'Dibuat Oleh',
             cell: (note) => note.creator_name,
         },
@@ -603,6 +609,7 @@ export default function CounselingNotesIndex({
                     data={notes.data}
                     columns={columns}
                     getRowKey={(note) => note.id}
+                    sort={sort}
                     emptyState="Belum ada catatan konseling yang sesuai."
                     selection={{
                         selectedKeys: selectedNotes,

@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Teacher;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveTeacherQuizRequest;
 use App\Models\AcademicYear;
+use App\Models\Student;
 use App\Models\StudentQuizAttempt;
 use App\Models\Subject;
 use App\Models\TeacherQuiz;
 use App\Policies\TeacherQuizPolicy;
 use App\Services\StudentQuizAttemptService;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +44,13 @@ class QuizController extends Controller
                 ->whereLike('name', '%'.$search.'%')->orWhereLike('code', '%'.$search.'%')))
             ->when($subjectId > 0, fn ($query) => $query->where('subject_id', $subjectId))
             ->when(in_array($availability, ['open', 'locked'], true), fn ($query) => $query->where('is_open', $availability === 'open'))
-            ->latest('id')->paginate($request->integer('per_page', 10))->withQueryString()
+            ->latest('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'quizzes', [
+                'link' => 'link', 'state' => 'is_open',
+                'subject' => Subject::query()->select('name')->whereColumn('m_subjects.id', 'tr_teacher_quizzes.subject_id'),
+                'period' => AcademicYear::query()->select('year')->whereColumn('m_academic_years.id', 'tr_teacher_quizzes.academic_year_id'),
+            ]))
+            ->paginate($request->integer('per_page', 10))->withQueryString()
             ->through(fn (TeacherQuiz $quiz): array => [
                 'id' => $quiz->id,
                 'subject' => $quiz->subject?->only(['id', 'code', 'name']),
@@ -60,10 +68,15 @@ class QuizController extends Controller
                 'subject' => $quiz->subject?->name,
                 'monitor_search' => $request->string('monitor_search')->trim()->toString(),
                 'locked_count' => $quiz->attempts()->where('status', 'locked')->count(),
-                'attempts' => $quiz->attempts()->with('student:id,full_name')->where('status', 'locked')
+                'attempts' => StudentQuizAttempt::query()->with('student:id,full_name')->where('teacher_quiz_id', $quiz->id)->where('status', 'locked')
                     ->when($request->filled('monitor_search'), fn ($query) => $query->whereHas('student', fn ($query) => $query
                         ->whereLike('full_name', '%'.$request->string('monitor_search')->trim()->toString().'%')))
-                    ->latest('id')->paginate($request->integer('monitor_per_page', 10), ['*'], 'monitor_page')->withQueryString()
+                    ->latest('id')
+                    ->tap(fn ($query) => TableSort::apply($query, $request, 'quiz_monitor', [
+                        'student' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_teacher_quiz_attempts.student_id'),
+                        'exits' => 'interruption_count',
+                    ]))
+                    ->paginate($request->integer('monitor_per_page', 10), ['*'], 'monitor_page')->withQueryString()
                     ->through(fn (StudentQuizAttempt $attempt): array => [
                         'id' => $attempt->id,
                         'student_name' => $attempt->student?->full_name,

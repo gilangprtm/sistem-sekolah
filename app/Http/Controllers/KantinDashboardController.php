@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\KantinBarang;
+use App\Support\TableSort;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,9 @@ class KantinDashboardController extends Controller
             ->select('sales.id', 'sales.total', 'sales.created_at', 'students.full_name', 'students.nis', 'students.nisn')
             ->orderByDesc('sales.created_at')
             ->orderByDesc('sales.id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'transactions', [
+                'time' => 'sales.created_at', 'student' => 'students.full_name', 'total' => 'sales.total',
+            ], 'sales.id'))
             ->paginate($perPage, ['*'], 'transaction_page')
             ->through(static fn (stdClass $transaction): array => [
                 'id' => (int) $transaction->id,
@@ -71,6 +75,9 @@ class KantinDashboardController extends Controller
             ->orderByDesc('total')
             ->orderBy('students.full_name')
             ->orderBy('students.id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'buyers', [
+                'student' => 'students.full_name', 'transactions' => 'transactions', 'total' => 'total',
+            ], 'students.id'))
             ->paginate($perPage, ['*'], 'buyer_page')
             ->withQueryString();
 
@@ -86,6 +93,9 @@ class KantinDashboardController extends Controller
             ->orderByDesc('quantity')
             ->orderBy('products.name')
             ->orderBy('products.id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'sold_items', [
+                'item' => 'products.name', 'unit' => 'products.satuan', 'quantity' => 'quantity', 'total' => 'total',
+            ], 'products.id'))
             ->paginate($perPage, ['*'], 'item_page')
             ->withQueryString();
 

@@ -7,6 +7,7 @@ use App\Models\KantinSaldo;
 use App\Models\KantinSaldoTransaction;
 use App\Models\Student;
 use App\Services\KantinSaldoService;
+use App\Support\TableSort;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +52,11 @@ class KantinSaldoController extends Controller
                 });
             })
             ->orderBy('full_name')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'balances', [
+                'identity' => Student::query()->from('m_students as sort_student')->selectRaw('COALESCE(sort_student.nis, sort_student.nisn)')->whereColumn('sort_student.id', 'm_students.id'),
+                'student' => 'full_name',
+                'balance' => Student::query()->from('m_students as sort_student')->selectRaw('COALESCE((SELECT saldo FROM m_kantin_saldo WHERE student_id = sort_student.id), 0)')->whereColumn('sort_student.id', 'm_students.id'),
+            ]))
             ->paginate($perPage)
             ->withQueryString();
 
@@ -104,6 +110,9 @@ class KantinSaldoController extends Controller
             ])
             ->orderByDesc('sales.created_at')
             ->orderByDesc('sales.id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'purchases', [
+                'created-at' => 'sales.created_at', 'student' => 'students.full_name', 'amount' => 'sales.total',
+            ], 'sales.id'))
             ->paginate($perPage, ['*'], 'purchase_page')
             ->withQueryString();
 
@@ -146,6 +155,10 @@ class KantinSaldoController extends Controller
             ->where('type', 'top_up')
             ->with('student:id,nis,nisn,full_name')
             ->latest()
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'top_ups', [
+                'created-at' => 'created_at', 'amount' => 'amount',
+                'student' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_kantin_saldo_mutasi.student_id'),
+            ]))
             ->paginate($perPage, ['*'], 'top_up_page')
             ->through($mapTransaction)
             ->withQueryString();

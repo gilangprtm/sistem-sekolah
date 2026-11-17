@@ -36,6 +36,7 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import {
     formatWitaDate,
@@ -665,11 +666,12 @@ export default function StudentViolationsIndex({
     const [deleting, setDeleting] = useState(false);
     const deletion = useHttp<Record<string, never>, { deleted: boolean }>({});
     const confirm = useConfirmation();
+    const sort = useTableSort('violations');
     const navigate = (page = 1, perPage = notes.per_page, query = search) => {
         setSelectedNotes([]);
         router.get(
             index.url(),
-            { search: query, page, per_page: perPage },
+            preserveTableSort({ search: query, page, per_page: perPage }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -718,23 +720,27 @@ export default function StudentViolationsIndex({
     const columns: DataTableColumn<Violation>[] = [
         {
             id: 'date',
+            sortKey: 'date',
             header: 'Tanggal',
             cell: (note) =>
                 formatWitaDate(`${note.violation_date}T00:00:00+08:00`),
         },
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Siswa',
             cell: (note) => note.student.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'nisn',
+            sortKey: 'nisn',
             header: 'NISN',
             cell: (note) => note.student.nisn ?? '-',
         },
         {
             id: 'author',
+            sortKey: 'author',
             header: 'Dicatat Oleh',
             cell: (note) => note.creator_name,
         },
@@ -805,6 +811,7 @@ export default function StudentViolationsIndex({
                     data={notes.data}
                     columns={columns}
                     getRowKey={(note) => note.id}
+                    sort={sort}
                     emptyState="Belum ada catatan pelanggaran yang sesuai."
                     selection={{
                         selectedKeys: selectedNotes,

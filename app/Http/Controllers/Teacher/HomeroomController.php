@@ -9,6 +9,7 @@ use App\Models\HomeroomSeat;
 use App\Models\Student;
 use App\Models\StudentPlacement;
 use App\Services\StudentAttendanceService;
+use App\Support\TableSort;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -61,6 +62,10 @@ class HomeroomController extends Controller
                         ->select('full_name')
                         ->whereColumn('m_students.id', 'tr_curriculum_student_placements.student_id'),
                 )
+                ->tap(fn ($query) => TableSort::apply($query, $request, 'homeroom', [
+                    'name' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_curriculum_student_placements.student_id'),
+                    'nis' => Student::query()->select('nis')->whereColumn('m_students.id', 'tr_curriculum_student_placements.student_id'),
+                ]))
                 ->paginate($perPage)
                 ->withQueryString()
                 ->through(fn (StudentPlacement $placement): array => [

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SaveCounselingNoteRequest;
 use App\Models\CounselingNote;
 use App\Models\Student;
+use App\Support\TableSort;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -29,6 +30,12 @@ class CounselingNoteController extends Controller
                 $query->whereLike('full_name', '%'.$search.'%')->orWhereLike('nisn', '%'.$search.'%');
             }))
             ->orderByDesc('counseling_date')->orderByDesc('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'counseling', [
+                'date' => 'counseling_date',
+                'student' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_counseling_notes.student_id'),
+                'nisn' => Student::query()->select('nisn')->whereColumn('m_students.id', 'tr_counseling_notes.student_id'),
+                'author' => 'creator_name',
+            ]))
             ->paginate($request->integer('per_page', 10))
             ->through(fn (CounselingNote $note): array => $this->summary($note));
 

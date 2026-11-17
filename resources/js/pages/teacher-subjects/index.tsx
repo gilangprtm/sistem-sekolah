@@ -19,6 +19,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -52,6 +53,7 @@ export default function TeacherSubjectsIndex({
     teachers,
     subjects,
 }: Props) {
+    const tableSort = useTableSort('teacher_subjects', 'page');
     const [search, setSearch] = useState(filters.search ?? '');
     const [selected, setSelected] = useState<number[]>([]);
     const [open, setOpen] = useState(false);
@@ -65,7 +67,7 @@ export default function TeacherSubjectsIndex({
     const navigate = (extra: Record<string, string | number>) =>
         router.get(
             '/kurikulum/teacher-subjects',
-            { ...params(), ...extra },
+            preserveTableSort({ ...params(), ...extra }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     const submit = () =>
@@ -92,17 +94,20 @@ export default function TeacherSubjectsIndex({
     const columns: DataTableColumn<Relation>[] = [
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode',
             cell: (relation) => relation.code,
             cellClassName: 'font-medium',
         },
         {
             id: 'teacher',
+            sortKey: 'teacher',
             header: 'Guru',
             cell: (relation) => relation.teacher.full_name,
         },
         {
             id: 'subject',
+            sortKey: 'subject',
             header: 'Mata Pelajaran',
             cell: (relation) =>
                 `${relation.subject.code} — ${relation.subject.name}`,
@@ -190,6 +195,7 @@ export default function TeacherSubjectsIndex({
                 <DataTableShell
                     data={teacherSubjects.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(relation) => relation.id}
                     emptyState="Belum ada relasi Guru Mata Pelajaran."
                     selection={{

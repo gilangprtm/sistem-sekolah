@@ -25,6 +25,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -57,6 +58,7 @@ export default function SubjectsIndex({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('subjects', 'page');
     const [selected, setSelected] = useState<number[]>([]);
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
@@ -76,7 +78,7 @@ export default function SubjectsIndex({
         ...(status ? { status } : {}),
     });
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kurikulum/subjects', params, {
+        router.get('/kurikulum/subjects', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -141,24 +143,33 @@ export default function SubjectsIndex({
     const columns: DataTableColumn<Subject>[] = [
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode',
             cell: (subject) => subject.code,
             cellClassName: 'font-medium',
         },
-        { id: 'name', header: 'Nama', cell: (subject) => subject.name },
+        {
+            id: 'name',
+            header: 'Nama',
+            sortKey: 'name',
+            cell: (subject) => subject.name,
+        },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (subject) =>
                 subject.status === 'active' ? 'Aktif' : 'Arsip',
         },
         {
             id: 'jp-per-class',
+            sortKey: 'jp_per_class',
             header: 'JP per Kelas',
             cell: (subject) => subject.jp_per_class,
         },
         {
             id: 'allow-combined',
+            sortKey: 'allow_combined',
             header: 'Boleh Gabung',
             cell: (subject) => (subject.allow_combined ? 'Ya' : 'Tidak'),
         },
@@ -264,6 +275,7 @@ export default function SubjectsIndex({
                 <DataTableShell
                     data={subjects.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(subject) => subject.id}
                     emptyState="Tidak ada data mata pelajaran."
                     selection={{

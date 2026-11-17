@@ -18,6 +18,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import {
     destroy,
@@ -79,6 +80,8 @@ export default function TeacherQuizzes({
     filterOptions,
 }: Props) {
     const [open, setOpen] = useState(false);
+    const quizSort = useTableSort('quizzes');
+    const monitorSort = useTableSort('quiz_monitor', 'monitor_page');
     const [editing, setEditing] = useState<Quiz | null>(null);
     const [subjectId, setSubjectId] = useState('');
     const [link, setLink] = useState('');
@@ -101,12 +104,12 @@ export default function TeacherQuizzes({
     const navigate = (params: Record<string, string | number>) =>
         router.get(
             index.url(),
-            {
+            preserveTableSort({
                 search: search.trim(),
                 subject_id: filterSubject,
                 availability: filterAvailability,
                 ...params,
-            },
+            }),
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -121,7 +124,7 @@ export default function TeacherQuizzes({
 
         router.get(
             index.url(),
-            {
+            preserveTableSort({
                 search: filters.search,
                 subject_id: filters.subject_id ?? '',
                 availability: filters.availability,
@@ -131,7 +134,7 @@ export default function TeacherQuizzes({
                 monitor_search: monitoring?.monitor_search ?? '',
                 monitor_per_page: monitoring?.attempts.per_page ?? 10,
                 ...params,
-            },
+            }),
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -163,6 +166,7 @@ export default function TeacherQuizzes({
     const columns: DataTableColumn<Quiz>[] = [
         {
             id: 'subject',
+            sortKey: 'subject',
             header: 'Mata Pelajaran',
             cell: (quiz) => (
                 <>
@@ -175,6 +179,7 @@ export default function TeacherQuizzes({
         },
         {
             id: 'link',
+            sortKey: 'link',
             header: 'Google Form',
             cell: (quiz) => (
                 <a
@@ -189,12 +194,14 @@ export default function TeacherQuizzes({
         },
         {
             id: 'state',
+            sortKey: 'state',
             header: 'Akses Siswa',
             cell: (quiz) =>
                 quiz.is_open ? 'Buka untuk semua siswa' : 'Terkunci',
         },
         {
             id: 'period',
+            sortKey: 'period',
             header: 'Tahun Ajaran / Semester',
             cell: (quiz) =>
                 [quiz.academic_year, quiz.academic_period]
@@ -205,11 +212,13 @@ export default function TeacherQuizzes({
     const monitorColumns: DataTableColumn<Attempt>[] = [
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Nama Siswa',
             cell: (attempt) => attempt.student_name ?? 'Siswa',
         },
         {
             id: 'exits',
+            sortKey: 'exits',
             header: 'Keluar',
             cell: (attempt) => `${attempt.exit_count}/3`,
         },
@@ -355,6 +364,7 @@ export default function TeacherQuizzes({
                     columns={columns}
                     getRowKey={(quiz) => quiz.id}
                     emptyState="Belum ada Ulangan yang sesuai."
+                    sort={quizSort}
                     selection={{
                         selectedKeys: selectedQuizzes,
                         onSelectionChange: setSelectedQuizzes,
@@ -511,6 +521,7 @@ export default function TeacherQuizzes({
                             data={monitoring?.attempts.data ?? []}
                             columns={monitorColumns}
                             getRowKey={(attempt) => attempt.id}
+                            sort={monitorSort}
                             emptyState={
                                 monitoring?.monitor_search
                                     ? 'Tidak ada siswa terkunci yang sesuai pencarian.'

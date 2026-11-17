@@ -18,6 +18,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { index, unlockAll } from '@/routes/uas';
 import type { BreadcrumbItem } from '@/types';
@@ -90,6 +91,8 @@ export default function UasIndex({
     category,
     filters,
 }: Props) {
+    const linkSort = useTableSort('uas');
+    const monitorSort = useTableSort('uas_monitor', 'monitor_page');
     const [selected, setSelected] = useState<number[]>([]);
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState<UasLink | null>(null);
@@ -128,7 +131,7 @@ export default function UasIndex({
         ...(search ? { search } : {}),
     });
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kurikulum/ujian', params, {
+        router.get('/kurikulum/ujian', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -154,7 +157,7 @@ export default function UasIndex({
         setBulkUnlockError('');
         router.get(
             index.url(),
-            {
+            preserveTableSort({
                 ...appliedContext(),
                 ...(!closing
                     ? {
@@ -164,7 +167,7 @@ export default function UasIndex({
                       }
                     : {}),
                 ...params,
-            },
+            }),
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -204,14 +207,21 @@ export default function UasIndex({
         setOpen(true);
     };
     const columns: DataTableColumn<UasLink>[] = [
-        { id: 'category', header: 'Kategori', cell: (item) => item.category },
+        {
+            id: 'category',
+            sortKey: 'category',
+            header: 'Kategori',
+            cell: (item) => item.category,
+        },
         {
             id: 'grade-level',
+            sortKey: 'grade-level',
             header: 'Jenjang',
             cell: (item) => item.grade_level ?? 'Belum ditentukan',
         },
         {
             id: 'subject',
+            sortKey: 'subject',
             header: 'Mata Pelajaran',
             cell: (item) => (
                 <>
@@ -224,11 +234,13 @@ export default function UasIndex({
         },
         {
             id: 'academic-year',
+            sortKey: 'academic-year',
             header: 'Tahun Ajaran',
             cell: (item) => item.academic_year,
         },
         {
             id: 'academic-period',
+            sortKey: 'academic-period',
             header: 'Semester',
             cell: (item) => item.academic_period,
         },
@@ -248,6 +260,7 @@ export default function UasIndex({
         },
         {
             id: 'opens-at',
+            sortKey: 'opens-at',
             header: 'Waktu Ujian',
             cell: (item) => item.opens_at ?? 'Langsung tersedia',
         },
@@ -255,6 +268,7 @@ export default function UasIndex({
     const monitoringColumns: DataTableColumn<MonitoringAttempt>[] = [
         {
             id: 'student-name',
+            sortKey: 'student-name',
             header: 'Nama Siswa',
             cell: (attempt) => attempt.student_name ?? 'Siswa',
         },
@@ -424,6 +438,7 @@ export default function UasIndex({
                     columns={columns}
                     getRowKey={(item) => item.id}
                     emptyState={`Belum ada data ${activeCategory}.`}
+                    sort={linkSort}
                     selection={{
                         selectedKeys: selected,
                         onSelectionChange: setSelected,
@@ -603,6 +618,7 @@ export default function UasIndex({
                             data={monitoring?.attempts.data ?? []}
                             columns={monitoringColumns}
                             getRowKey={(attempt) => attempt.id}
+                            sort={monitorSort}
                             emptyState={
                                 monitoring?.monitor_search
                                     ? 'Tidak ada siswa terkunci yang sesuai pencarian.'

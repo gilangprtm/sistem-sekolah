@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\HumasAspiration;
+use App\Models\Student;
+use App\Support\TableSort;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -26,6 +28,11 @@ class HumasAspirationController extends Controller
                 $query->whereLike('full_name', '%'.$search.'%')->orWhereLike('nisn', '%'.$search.'%');
             }))
             ->orderByDesc('created_at')->orderByDesc('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'aspirations', [
+                'sent-at' => 'created_at',
+                'student' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_humas_aspirations.student_id'),
+                'nisn' => Student::query()->select('nisn')->whereColumn('m_students.id', 'tr_humas_aspirations.student_id'),
+            ]))
             ->paginate($request->integer('per_page', 10))
             ->through(fn (HumasAspiration $aspiration): array => [
                 'id' => $aspiration->id,

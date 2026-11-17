@@ -11,6 +11,7 @@ import { useConfirmation } from '@/components/ui/confirmation-provider';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { formatWitaDate } from '@/lib/date-time';
 import { design, management } from '@/routes/lms';
@@ -75,17 +76,18 @@ export default function LmsCourseManagementIndex({
     const [errors, setErrors] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
     const confirm = useConfirmation();
+    const sort = useTableSort('lms_management');
     const navigate = (page = 1, perPage = courses.per_page) =>
         router.get(
             management.url(),
-            {
+            preserveTableSort({
                 page,
                 per_page: perPage,
                 search: search.trim(),
                 status,
                 subject_id: subjectId,
                 grade_level: gradeLevel,
-            },
+            }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     const transitionCourse = async (
@@ -136,6 +138,7 @@ export default function LmsCourseManagementIndex({
     const columns: DataTableColumn<Course>[] = [
         {
             id: 'course',
+            sortKey: 'course',
             header: 'Course',
             cell: (course) => (
                 <div className="grid gap-1">
@@ -154,11 +157,13 @@ export default function LmsCourseManagementIndex({
         },
         {
             id: 'designer',
+            sortKey: 'designer',
             header: 'Perancang',
             cell: (course) => course.designer,
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (course) => (
                 <div className="grid gap-1">
@@ -174,6 +179,7 @@ export default function LmsCourseManagementIndex({
         },
         {
             id: 'updated',
+            sortKey: 'updated',
             header: 'Diperbarui',
             cell: (course) =>
                 course.updated_at ? formatWitaDate(course.updated_at) : '—',
@@ -285,9 +291,9 @@ export default function LmsCourseManagementIndex({
                                     setGradeLevel('');
                                     router.get(
                                         management.url(),
-                                        {
+                                        preserveTableSort({
                                             per_page: courses.per_page,
-                                        },
+                                        }),
                                         { preserveState: true, replace: true },
                                     );
                                 }}
@@ -302,6 +308,7 @@ export default function LmsCourseManagementIndex({
                     data={courses.data}
                     columns={columns}
                     getRowKey={(course) => course.id}
+                    sort={sort}
                     emptyState="Belum ada Course yang sesuai dengan filter."
                     selection={{
                         selectedKeys: selected,

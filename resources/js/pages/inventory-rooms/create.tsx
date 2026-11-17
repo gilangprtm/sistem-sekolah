@@ -67,6 +67,7 @@ export default function InventoryRoomsCreate({
     const [processing, setProcessing] = useState(false);
     const {
         currentLookupSearch,
+        lookupSort,
         lookupOpen,
         lookupSelectedUnits,
         paginatedSelectedUnitRows,
@@ -127,6 +128,7 @@ export default function InventoryRoomsCreate({
     ];
     const lookupColumns: DataTableColumn<Unit>[] = [
         {
+            sortKey: 'register',
             id: 'code',
             header: 'Kode Register',
             cell: (unit) => unit.display_code,
@@ -134,6 +136,7 @@ export default function InventoryRoomsCreate({
         },
         {
             id: 'item',
+            sortKey: 'item',
             header: 'Nama/Jenis',
             cell: (unit) => (
                 <>
@@ -149,12 +152,14 @@ export default function InventoryRoomsCreate({
         },
         {
             id: 'condition',
+            sortKey: 'condition',
             header: 'Kondisi',
             cell: (unit) =>
                 `${unit.condition} — ${conditionLabels[unit.condition] ?? unit.condition}`,
         },
         {
             id: 'room',
+            sortKey: 'room',
             header: 'Ruangan Saat Ini',
             cell: (unit) =>
                 unit.room === null
@@ -349,6 +354,7 @@ export default function InventoryRoomsCreate({
                         <DataTableShell
                             data={visibleUnits}
                             columns={lookupColumns}
+                            sort={lookupSort}
                             getRowKey={(unit) => unit.id}
                             emptyState="Register tidak ditemukan."
                             className="max-h-[55vh] overflow-auto"

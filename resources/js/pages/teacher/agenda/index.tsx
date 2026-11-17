@@ -13,6 +13,7 @@ import DataTableShell from '@/components/data-table/data-table-shell';
 import type { DataTableColumn } from '@/components/data-table/data-table-shell';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { witaDateKey } from '@/lib/date-time';
 import { cn } from '@/lib/utils';
@@ -74,6 +75,7 @@ export default function AgendaIndex({
     const selectedDate = new Date(`${date}T12:00:00`);
     const [todayKey, setTodayKey] = useState(() => witaDateKey(new Date()));
     const [selectedAgendas, setSelectedAgendas] = useState<number[]>([]);
+    const sort = useTableSort('agendas');
     const today = new Date(`${todayKey}T12:00:00`);
     const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
     const weekDays = Array.from({ length: 7 }, (_, index) =>
@@ -90,6 +92,7 @@ export default function AgendaIndex({
     const columns: DataTableColumn<AgendaHistory>[] = [
         {
             id: 'date',
+            sortKey: 'date',
             header: 'Tanggal',
             cell: (agenda) => dateLabel(agenda.date),
         },
@@ -113,6 +116,7 @@ export default function AgendaIndex({
         },
         {
             id: 'material',
+            sortKey: 'material',
             header: 'Materi',
             headerClassName: 'max-w-xs',
             cellClassName: 'max-w-xs',
@@ -128,7 +132,7 @@ export default function AgendaIndex({
             setSelectedAgendas([]);
             router.get(
                 agendaIndex.url(),
-                { date: format(selected, 'yyyy-MM-dd') },
+                preserveTableSort({ date: format(selected, 'yyyy-MM-dd') }),
                 { preserveState: true, preserveScroll: true },
             );
         }
@@ -352,6 +356,7 @@ export default function AgendaIndex({
                         <DataTableShell
                             data={history.data}
                             columns={columns}
+                            sort={sort}
                             getRowKey={(agenda) => agenda.id}
                             selection={{
                                 selectedKeys: selectedAgendas,
@@ -394,11 +399,11 @@ export default function AgendaIndex({
                                     setSelectedAgendas([]);
                                     router.get(
                                         agendaIndex.url(),
-                                        {
+                                        preserveTableSort({
                                             date,
                                             page: target,
                                             per_page: history.per_page,
-                                        },
+                                        }),
                                         {
                                             preserveState: true,
                                             preserveScroll: true,
@@ -409,7 +414,10 @@ export default function AgendaIndex({
                                     setSelectedAgendas([]);
                                     router.get(
                                         agendaIndex.url(),
-                                        { date, per_page: perPage },
+                                        preserveTableSort({
+                                            date,
+                                            per_page: perPage,
+                                        }),
                                         {
                                             preserveState: true,
                                             preserveScroll: true,

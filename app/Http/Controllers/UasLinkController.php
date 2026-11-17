@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UasLinkRequest;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\Student;
+use App\Models\StudentExamAttempt;
 use App\Models\Subject;
 use App\Models\UasLink;
 use App\Services\StudentExamAttemptService;
+use App\Support\TableSort;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,6 +52,12 @@ class UasLinkController extends Controller
                     ->orWhere('code', 'like', "%{$search}%");
             }))
             ->latest('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'uas', [
+                'category' => 'category', 'grade-level' => 'grade_level', 'link' => 'link', 'opens-at' => 'opens_at',
+                'subject' => Subject::query()->select('name')->whereColumn('m_subjects.id', 'tr_curriculum_uas_links.subject_id'),
+                'academic-year' => AcademicYear::query()->select('year')->whereColumn('m_academic_years.id', 'tr_curriculum_uas_links.academic_year_id'),
+                'academic-period' => AcademicPeriod::query()->select('name')->whereColumn('m_academic_periods.id', 'tr_curriculum_uas_links.academic_period_id'),
+            ]))
             ->paginate(min(max($request->integer('per_page', 10), 1), 50))
             ->withQueryString()
             ->through(fn (UasLink $link): array => [
@@ -89,10 +98,16 @@ class UasLinkController extends Controller
                     'monitor_search' => $monitorSearch,
                     'locked_count' => (clone $eligibleAttempts)->count(),
                     'subject' => $monitoringLink->subject?->only(['id', 'code', 'name']),
-                    'attempts' => $eligibleAttempts
+                    'attempts' => StudentExamAttempt::query()
+                        ->where('uas_link_id', $monitoringLink->id)
+                        ->where('status', 'locked')
+                        ->whereIn('interruption_count', [3, 4])
                         ->whereHas('student', fn ($query) => $query->whereLike('full_name', '%'.$monitorSearch.'%'))
                         ->with('student:id,user_id,full_name')
                         ->latest('id')
+                        ->tap(fn ($query) => TableSort::apply($query, $request, 'uas_monitor', [
+                            'student-name' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_curriculum_exam_attempts.student_id'),
+                        ]))
                         ->paginate(min(max($request->integer('monitor_per_page', 10), 1), 50), ['*'], 'monitor_page')
                         ->withQueryString()
                         ->through(fn ($attempt): array => [

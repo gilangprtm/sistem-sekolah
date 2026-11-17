@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
 import { Spinner } from '@/components/ui/spinner';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { Auth, BreadcrumbItem } from '@/types';
 
@@ -57,6 +58,7 @@ type UsersPageProps = {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Users', href: '/users' }];
 
 export default function UsersIndex({ users, roles, filters }: UsersPageProps) {
+    const tableSort = useTableSort('users', 'page');
     const confirm = useConfirmation();
     const { auth } = usePage<UsersPageProps>().props;
     const [selected, setSelected] = useState<number[]>([]);
@@ -199,7 +201,7 @@ export default function UsersIndex({ users, roles, filters }: UsersPageProps) {
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/users', params, {
+        router.get('/users', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -224,11 +226,17 @@ export default function UsersIndex({ users, roles, filters }: UsersPageProps) {
     const columns: DataTableColumn<UserItem>[] = [
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama',
             cell: (user) => user.name,
             cellClassName: 'font-medium',
         },
-        { id: 'email', header: 'Email', cell: (user) => user.email },
+        {
+            id: 'email',
+            header: 'Email',
+            sortKey: 'email',
+            cell: (user) => user.email,
+        },
         {
             id: 'roles',
             header: 'Role',
@@ -321,6 +329,7 @@ export default function UsersIndex({ users, roles, filters }: UsersPageProps) {
                 <DataTableShell
                     data={users.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(user) => user.id}
                     emptyState="Tidak ada data user."
                     selection={{

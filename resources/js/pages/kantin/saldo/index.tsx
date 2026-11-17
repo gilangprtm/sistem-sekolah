@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { formatWitaDateTime } from '@/lib/date-time';
 import {
@@ -122,8 +123,11 @@ export default function KantinSaldoIndex({
     const [viewedTransaction, setViewedTransaction] =
         useState<Transaction | null>(null);
 
+    const balanceSort = useTableSort('balances', 'page');
+    const purchaseSort = useTableSort('purchases', 'purchase_page');
+    const topUpSort = useTableSort('top_ups', 'top_up_page');
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kantin/saldo', params, {
+        router.get('/kantin/saldo', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -206,16 +210,19 @@ export default function KantinSaldoIndex({
     const studentColumns: DataTableColumn<Student>[] = [
         {
             id: 'identity',
+            sortKey: 'identity',
             header: 'NIS / NISN',
             cell: (student) => student.nis ?? student.nisn ?? '-',
         },
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Siswa',
             cell: (student) => student.full_name,
         },
         {
             id: 'balance',
+            sortKey: 'balance',
             header: 'Saldo',
             cell: (student) => currency(student.kantin_saldo?.saldo ?? 0),
             cellClassName: 'font-medium',
@@ -224,16 +231,19 @@ export default function KantinSaldoIndex({
     const transactionColumns: DataTableColumn<Transaction>[] = [
         {
             id: 'created-at',
+            sortKey: 'created-at',
             header: 'Waktu',
             cell: (transaction) => formatWitaDateTime(transaction.created_at),
         },
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Siswa',
             cell: (transaction) => transaction.student.full_name,
         },
         {
             id: 'amount',
+            sortKey: 'amount',
             header: 'Jumlah',
             cell: (transaction) => currency(transaction.amount),
         },
@@ -368,6 +378,7 @@ export default function KantinSaldoIndex({
                     data={students.data}
                     columns={studentColumns}
                     getRowKey={(student) => student.id}
+                    sort={balanceSort}
                     emptyState="Belum ada data saldo siswa."
                     selection={{
                         selectedKeys: selectedStudents,
@@ -422,6 +433,7 @@ export default function KantinSaldoIndex({
                             data={purchaseHistory.data}
                             columns={transactionColumns}
                             getRowKey={(transaction) => transaction.id}
+                            sort={purchaseSort}
                             emptyState="Belum ada history pembelian."
                             rowActions={transactionActions}
                             selection={{
@@ -463,6 +475,7 @@ export default function KantinSaldoIndex({
                             columns={transactionColumns}
                             getRowKey={(transaction) => transaction.id}
                             emptyState="Belum ada history top up."
+                            sort={topUpSort}
                             rowActions={transactionActions}
                             selection={{
                                 selectedKeys: selectedTopUps,

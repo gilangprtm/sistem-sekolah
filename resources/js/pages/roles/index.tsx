@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
 
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { Auth, BreadcrumbItem } from '@/types';
 
@@ -60,6 +61,7 @@ export default function RolesIndex({
     filters,
     filterOptions,
 }: RolesPageProps) {
+    const tableSort = useTableSort('roles', 'page');
     const [selected, setSelected] = useState<number[]>([]);
     const [search, setSearch] = useState(filters.search ?? '');
     const [module, setModule] = useState(filters.module ?? '');
@@ -198,7 +200,7 @@ export default function RolesIndex({
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/roles', params, {
+        router.get('/roles', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -223,12 +225,14 @@ export default function RolesIndex({
     const columns: DataTableColumn<RoleItem>[] = [
         {
             id: 'role',
+            sortKey: 'name',
             header: 'Role',
             cell: (role) => role.name,
             cellClassName: 'font-medium',
         },
         {
             id: 'users',
+            sortKey: 'users_count',
             header: 'Jumlah User',
             cell: (role) => role.users_count,
         },
@@ -325,6 +329,7 @@ export default function RolesIndex({
                 <DataTableShell
                     data={roles.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(role) => role.id}
                     emptyState="Tidak ada data role."
                     selection={{

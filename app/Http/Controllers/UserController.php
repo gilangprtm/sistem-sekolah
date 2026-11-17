@@ -6,6 +6,7 @@ use App\Http\Requests\GenerateStudentAccountsRequest;
 use App\Http\Requests\ImportStudentAccountsRequest;
 use App\Models\User;
 use App\Services\StudentAccountGenerator;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,7 @@ class UserController extends Controller
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
         $roles = Role::query()->orderBy('name')->get(['id', 'name']);
 
-        $users = User::query()
+        $usersQuery = User::query()
             ->with('roles')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
@@ -40,9 +41,12 @@ class UserController extends Controller
             ->when($role !== '', fn ($query) => $query->whereHas('roles', fn ($roleQuery) => $roleQuery->whereKey($role)))
             ->when($status === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
             ->when($status === 'unverified', fn ($query) => $query->whereNull('email_verified_at'))
-            ->orderBy('name')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('name');
+        $users = TableSort::apply($usersQuery, $request, 'users', [
+            'name' => 'name',
+            'email' => 'email',
+            'created_at' => 'created_at',
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('users/index', [
             'users' => $users,

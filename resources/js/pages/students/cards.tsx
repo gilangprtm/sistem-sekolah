@@ -8,6 +8,7 @@ import SearchableCombobox from '@/components/searchable-combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -54,6 +55,7 @@ export default function StudentCards({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('students', 'page');
     const { auth } = usePage<{
         auth?: { permissions?: string[]; roles?: string[] };
     }>().props;
@@ -91,7 +93,7 @@ export default function StudentCards({
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/students/cards', params, {
+        router.get('/students/cards', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -126,28 +128,33 @@ export default function StudentCards({
     const columns: DataTableColumn<Student>[] = [
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama',
             cell: (student) => student.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'identity',
+            sortKey: 'identity',
             header: 'NIS/NISN',
             cell: (student) => student.nis || student.nisn || '-',
             cellClassName: 'font-mono text-xs',
         },
         {
             id: 'cohort',
+            sortKey: 'cohort',
             header: 'Angkatan',
             cell: (student) => student.tahun_angkatan || '-',
         },
         {
             id: 'account',
+            sortKey: 'account',
             header: 'Akun',
             cell: (student) => student.user?.email || 'Belum terhubung',
         },
         {
             id: 'gender',
+            sortKey: 'gender',
             header: 'Jenis Kelamin',
             cell: (student) =>
                 student.gender === 'L'
@@ -277,6 +284,7 @@ export default function StudentCards({
                 <DataTableShell
                     data={students.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(student) => student.id}
                     emptyState={
                         <>

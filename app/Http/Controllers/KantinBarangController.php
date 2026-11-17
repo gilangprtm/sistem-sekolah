@@ -6,6 +6,7 @@ use App\Http\Requests\KantinBarangRequest;
 use App\Models\KantinBarang;
 use App\Models\KantinCategory;
 use App\Services\KantinBarangService;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -50,6 +51,11 @@ class KantinBarangController extends Controller
             })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->orderBy('kode_barang')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'products', [
+                'code' => 'kode_barang', 'name' => 'name', 'brand' => 'brand',
+                'unit' => 'satuan', 'price' => 'harga', 'status' => 'status',
+                'category' => KantinCategory::query()->select('name')->whereColumn('m_kantin_kategori.id', 'm_kantin_barang.kantin_kategori_id'),
+            ]))
             ->paginate($perPage)
             ->withQueryString()
             ->through(function (KantinBarang $barang): array {

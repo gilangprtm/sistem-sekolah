@@ -6,6 +6,7 @@ use App\Http\Requests\SaveStudentViolationRequest;
 use App\Models\Student;
 use App\Models\StudentAffairsViolationCategory;
 use App\Models\StudentViolation;
+use App\Support\TableSort;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,12 @@ class StudentViolationController extends Controller
                 $query->whereLike('full_name', '%'.$search.'%')->orWhereLike('nisn', '%'.$search.'%');
             }))
             ->orderByDesc('violation_date')->orderByDesc('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'violations', [
+                'date' => 'violation_date',
+                'student' => Student::query()->select('full_name')->whereColumn('m_students.id', 'tr_student_affairs_violations.student_id'),
+                'nisn' => Student::query()->select('nisn')->whereColumn('m_students.id', 'tr_student_affairs_violations.student_id'),
+                'author' => 'creator_name',
+            ]))
             ->paginate($request->integer('per_page', 10))
             ->through(fn (StudentViolation $note): array => $this->summary($note));
 

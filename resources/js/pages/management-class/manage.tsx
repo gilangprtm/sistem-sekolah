@@ -35,6 +35,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -100,6 +101,7 @@ export default function ManagementClassManage({
     lookupFilters,
     teachers,
 }: Props) {
+    const lookupSort = useTableSort('student_lookup', 'lookup_page');
     const currentTeacher = selectedTeacher;
     const [rombelId, setRombelId] = useState(
         selectedRombelId?.toString() ??
@@ -143,13 +145,13 @@ export default function ManagementClassManage({
     const lookupStudents = (page = 1, perPage = studentLookup.per_page) => {
         router.get(
             '/kurikulum/management-class/manage',
-            {
+            preserveTableSort({
                 academic_year_id: selectedYear?.id,
                 rombel_id: rombelId ? Number(rombelId) : undefined,
                 lookup_search: lookupSearch.trim() || undefined,
                 lookup_page: page,
                 lookup_per_page: perPage,
-            },
+            }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -211,6 +213,7 @@ export default function ManagementClassManage({
     const lookupColumns: DataTableColumn<Student>[] = [
         {
             id: 'nis',
+            sortKey: 'nis',
             header: 'NIS/NISN',
             cell: (student) =>
                 [student.nis, student.nisn].filter(Boolean).join(' / ') || '-',
@@ -218,6 +221,7 @@ export default function ManagementClassManage({
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama Siswa',
             cell: (student) => student.full_name,
             cellClassName: 'font-medium',
@@ -370,12 +374,12 @@ export default function ManagementClassManage({
                                 onChange={(value) =>
                                     router.get(
                                         '/kurikulum/management-class/manage',
-                                        {
+                                        preserveTableSort({
                                             academic_year_id: Number(value),
                                             rombel_id: rombelId
                                                 ? Number(rombelId)
                                                 : undefined,
-                                        },
+                                        }),
                                         {
                                             preserveState: false,
                                             preserveScroll: true,
@@ -406,11 +410,11 @@ export default function ManagementClassManage({
                                         setRombelId(value);
                                         router.get(
                                             '/kurikulum/management-class/manage',
-                                            {
+                                            preserveTableSort({
                                                 academic_year_id:
                                                     selectedYear?.id,
                                                 rombel_id: Number(value),
-                                            },
+                                            }),
                                             {
                                                 preserveState: false,
                                                 preserveScroll: true,
@@ -662,6 +666,7 @@ export default function ManagementClassManage({
                         <DataTableShell
                             data={studentLookup.data}
                             columns={lookupColumns}
+                            sort={lookupSort}
                             getRowKey={(student) => student.id}
                             emptyState="Siswa tidak ditemukan."
                             className="max-h-[55vh] overflow-auto"

@@ -15,6 +15,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { formatWitaDateTime } from '@/lib/date-time';
 import { index } from '@/routes/humas/silaras';
@@ -41,6 +42,7 @@ type Props = {
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Silaras', href: index.url() }];
 
 export default function SilarasIndex({ aspirations, filters }: Props) {
+    const sort = useTableSort('aspirations');
     const [search, setSearch] = useState(filters.search);
     const [selectedAspiration, setSelectedAspiration] =
         useState<Aspiration | null>(null);
@@ -55,7 +57,7 @@ export default function SilarasIndex({ aspirations, filters }: Props) {
         setSelectedAspirations([]);
         router.get(
             index.url(),
-            { search: query, page, per_page: perPage },
+            preserveTableSort({ search: query, page, per_page: perPage }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -63,6 +65,7 @@ export default function SilarasIndex({ aspirations, filters }: Props) {
     const columns: DataTableColumn<Aspiration>[] = [
         {
             id: 'sent-at',
+            sortKey: 'sent-at',
             header: 'Waktu Dikirim',
             cell: (aspiration) =>
                 aspiration.created_at
@@ -71,12 +74,14 @@ export default function SilarasIndex({ aspirations, filters }: Props) {
         },
         {
             id: 'student',
+            sortKey: 'student',
             header: 'Siswa',
             cell: (aspiration) => aspiration.student.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'nisn',
+            sortKey: 'nisn',
             header: 'NISN',
             cell: (aspiration) => aspiration.student.nisn ?? '-',
         },
@@ -144,6 +149,7 @@ export default function SilarasIndex({ aspirations, filters }: Props) {
                     data={aspirations.data}
                     columns={columns}
                     getRowKey={(aspiration) => aspiration.id}
+                    sort={sort}
                     emptyState="Belum ada aspirasi yang sesuai."
                     selection={{
                         selectedKeys: selectedAspirations,

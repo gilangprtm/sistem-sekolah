@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
 import { Spinner } from '@/components/ui/spinner';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { Auth, BreadcrumbItem } from '@/types';
 
@@ -65,6 +66,7 @@ export default function StudentsIndex({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('students', 'page');
     const confirm = useConfirmation();
     const canAutoLink = ['student.update', 'student.assign-account'].every(
         (permission) => auth.permissions?.includes(permission),
@@ -106,7 +108,7 @@ export default function StudentsIndex({
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/students', params, {
+        router.get('/students', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -204,12 +206,14 @@ export default function StudentsIndex({
     const columns: DataTableColumn<Student>[] = [
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama',
             cell: (student) => student.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'identity',
+            sortKey: 'identity',
             header: 'NIS/NISN',
             cell: (student) =>
                 `${student.nis?.trim() || '-'} / ${student.nisn?.trim() || '-'}`,
@@ -217,16 +221,19 @@ export default function StudentsIndex({
         },
         {
             id: 'cohort',
+            sortKey: 'cohort',
             header: 'Tahun Angkatan',
             cell: (student) => student.tahun_angkatan || '-',
         },
         {
             id: 'account',
+            sortKey: 'account',
             header: 'Akun',
             cell: (student) => student.user?.email || 'Belum terhubung',
         },
         {
             id: 'gender',
+            sortKey: 'gender',
             header: 'Gender',
             cell: (student) =>
                 student.gender === 'L'
@@ -237,6 +244,7 @@ export default function StudentsIndex({
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (student) =>
                 student.status === 'active' ? 'Aktif' : 'Tidak aktif',
@@ -367,6 +375,7 @@ export default function StudentsIndex({
                 <DataTableShell
                     data={students.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(student) => student.id}
                     emptyState={
                         <div className="flex flex-col items-center gap-2 py-8">

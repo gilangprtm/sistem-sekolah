@@ -27,6 +27,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { destroy } from '@/routes/academic-years';
 import type { BreadcrumbItem } from '@/types';
@@ -89,6 +90,7 @@ export default function AcademicYearsIndex({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('years', 'page');
     const [selected, setSelected] = useState<number[]>([]);
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
@@ -134,7 +136,7 @@ export default function AcademicYearsIndex({
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/kurikulum/academic-years', params, {
+        router.get('/kurikulum/academic-years', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -252,23 +254,27 @@ export default function AcademicYearsIndex({
     const columns: DataTableColumn<Year>[] = [
         {
             id: 'year',
+            sortKey: 'year',
             header: 'Tahun Ajaran',
             cell: (item) => item.year,
             cellClassName: 'font-medium',
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (item) =>
                 item.status === 'active' ? 'Aktif' : 'Tidak aktif',
         },
         {
             id: 'start-date',
+            sortKey: 'start_date',
             header: 'Mulai',
             cell: (item) => item.start_date ?? '-',
         },
         {
             id: 'end-date',
+            sortKey: 'end_date',
             header: 'Selesai',
             cell: (item) => item.end_date ?? '-',
         },
@@ -404,6 +410,7 @@ export default function AcademicYearsIndex({
                 <DataTableShell
                     data={years.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(item) => item.id}
                     emptyState="Tidak ada data Tahun Ajaran."
                     selection={{

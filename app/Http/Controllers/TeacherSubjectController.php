@@ -6,6 +6,7 @@ use App\Http\Requests\TeacherSubjectRequest;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherSubject;
+use App\Support\TableSort;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,16 +21,19 @@ class TeacherSubjectController extends Controller
     {
         $search = $request->string('search')->trim()->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $teacherSubjects = TeacherSubject::query()
+        $teacherSubjectQuery = TeacherSubject::query()
             ->with(['teacher:id,full_name,staff_type,status', 'subject:id,code,name,status'])
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where('code', 'like', "%{$search}%")
                     ->orWhereHas('teacher', fn ($teacher) => $teacher->where('full_name', 'like', "%{$search}%"))
                     ->orWhereHas('subject', fn ($subject) => $subject->where('code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
             })
-            ->orderBy('code')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('code');
+        $teacherSubjects = TableSort::apply($teacherSubjectQuery, $request, 'teacher_subjects', [
+            'code' => 'code',
+            'teacher' => Teacher::query()->select('full_name')->whereColumn('m_teacher.id', 'm_teacher_subjects.teacher_id'),
+            'subject' => Subject::query()->select('code')->whereColumn('m_subjects.id', 'm_teacher_subjects.subject_id'),
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('teacher-subjects/index', [
             'teacherSubjects' => $teacherSubjects,

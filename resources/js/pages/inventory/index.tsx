@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/utils';
 import type { Auth, BreadcrumbItem } from '@/types';
@@ -143,11 +144,14 @@ export default function InventoryIndex({
     const [inventoryType, setInventoryType] = useState(
         filters.inventory_type ?? '',
     );
+    const inventorySort = useTableSort('inventory', 'page');
+    const registersSort = useTableSort('registers', 'register_page');
 
     const categories = filterOptions.categories;
     const itemColumns: DataTableColumn<Item>[] = [
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode Barang',
             cell: (item) => item.kode_barang,
             headerClassName: 'whitespace-nowrap',
@@ -155,6 +159,7 @@ export default function InventoryIndex({
         },
         {
             id: 'register',
+            sortKey: 'register',
             header: 'Register',
             cell: (item) => item.register_range,
             headerClassName: 'whitespace-nowrap',
@@ -162,6 +167,7 @@ export default function InventoryIndex({
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama/Jenis',
             cell: (item) => item.nama_jenis_barang,
             headerClassName: 'whitespace-nowrap',
@@ -169,27 +175,32 @@ export default function InventoryIndex({
         },
         {
             id: 'brand',
+            sortKey: 'brand',
             header: 'Merk/Type',
             cell: (item) => item.merk_type ?? '-',
             headerClassName: 'whitespace-nowrap',
         },
         {
             id: 'year',
+            sortKey: 'year',
             header: 'Tahun',
             cell: (item) => item.tahun_pembelian ?? '-',
         },
         {
             id: 'category',
+            sortKey: 'category',
             header: 'Kategori',
             cell: (item) => item.category?.name ?? 'Tanpa kategori',
         },
         {
             id: 'type',
+            sortKey: 'type',
             header: 'Jenis',
             cell: (item) => item.inventoryType?.name ?? '-',
         },
         {
             id: 'quantity',
+            sortKey: 'quantity',
             header: 'Qty',
             cell: (item) => item.qty,
             headerClassName: 'text-right',
@@ -197,6 +208,7 @@ export default function InventoryIndex({
         },
         {
             id: 'price',
+            sortKey: 'price',
             header: 'Harga',
             cell: (item) => formatRupiah(Number(item.harga)),
             headerClassName: 'text-right',
@@ -220,6 +232,7 @@ export default function InventoryIndex({
         },
         {
             id: 'item-code',
+            sortKey: 'item-code',
             header: 'Kode Aset',
             cell: (register) => register.item.kode_barang,
             headerClassName: 'whitespace-nowrap',
@@ -227,12 +240,14 @@ export default function InventoryIndex({
         },
         {
             id: 'register',
+            sortKey: 'register',
             header: 'Register',
             cell: (register) => register.register,
             cellClassName: 'font-mono text-xs',
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama Aset',
             cell: (register) => register.item.nama_jenis_barang,
             headerClassName: 'whitespace-nowrap',
@@ -240,17 +255,20 @@ export default function InventoryIndex({
         },
         {
             id: 'brand',
+            sortKey: 'brand',
             header: 'Merk/Type',
             cell: (register) => register.item.merk_type ?? '-',
             headerClassName: 'whitespace-nowrap',
         },
         {
             id: 'year',
+            sortKey: 'year',
             header: 'Tahun',
             cell: (register) => register.item.tahun_pembelian ?? '-',
         },
         {
             id: 'price',
+            sortKey: 'price',
             header: 'Harga per Unit',
             cell: (register) => formatRupiah(Number(register.item.harga)),
             headerClassName: 'text-right whitespace-nowrap',
@@ -258,6 +276,7 @@ export default function InventoryIndex({
         },
         {
             id: 'condition',
+            sortKey: 'condition',
             header: 'Kondisi',
             cell: (register) => register.condition,
         },
@@ -322,7 +341,7 @@ export default function InventoryIndex({
         setSelectedRegisters([]);
         router.get(
             '/inventaris/inventory',
-            {
+            preserveTableSort({
                 ...filterParams(),
                 view,
                 page: view === 'assets' ? 1 : items.current_page,
@@ -330,7 +349,7 @@ export default function InventoryIndex({
                 register_page:
                     view === 'registers' ? 1 : registers.current_page,
                 register_per_page: registers.per_page,
-            },
+            }),
             { preserveState: true, replace: true },
         );
     };
@@ -347,14 +366,14 @@ export default function InventoryIndex({
         setSelectedRegisters([]);
         router.get(
             '/inventaris/inventory',
-            {
+            preserveTableSort({
                 view,
                 page: view === 'assets' ? 1 : items.current_page,
                 per_page: items.per_page,
                 register_page:
                     view === 'registers' ? 1 : registers.current_page,
                 register_per_page: registers.per_page,
-            },
+            }),
             { preserveState: true, replace: true },
         );
     };
@@ -363,12 +382,14 @@ export default function InventoryIndex({
         setSelected([]);
         router.get(
             '/inventaris/inventory',
-            {
+            preserveTableSort({
                 ...filters,
                 view: 'assets',
                 page,
                 per_page: items.per_page,
-            },
+                register_page: registers.current_page,
+                register_per_page: registers.per_page,
+            }),
             { preserveState: true },
         );
     };
@@ -378,14 +399,14 @@ export default function InventoryIndex({
         setSelectedRegisters([]);
         router.get(
             '/inventaris/inventory',
-            {
+            preserveTableSort({
                 ...filterParams(),
                 view: nextView,
                 page: items.current_page,
                 per_page: items.per_page,
                 register_page: registers.current_page,
                 register_per_page: registers.per_page,
-            },
+            }),
             { preserveState: true, replace: true },
         );
     };
@@ -394,14 +415,14 @@ export default function InventoryIndex({
         setSelectedRegisters([]);
         router.get(
             '/inventaris/inventory',
-            {
+            preserveTableSort({
                 ...filters,
                 view: 'registers',
                 page: items.current_page,
                 per_page: items.per_page,
                 register_page: page,
                 register_per_page: registers.per_page,
-            },
+            }),
             { preserveState: true },
         );
     };
@@ -577,6 +598,7 @@ export default function InventoryIndex({
                             data={items.data}
                             columns={itemColumns}
                             getRowKey={(item) => item.id}
+                            sort={inventorySort}
                             emptyState={
                                 <>
                                     <PackageSearch className="h-8 w-8 text-muted-foreground/50" />
@@ -621,7 +643,7 @@ export default function InventoryIndex({
                                     setSelected([]);
                                     router.get(
                                         '/inventaris/inventory',
-                                        {
+                                        preserveTableSort({
                                             ...filters,
                                             view: 'assets',
                                             per_page: perPage,
@@ -630,7 +652,7 @@ export default function InventoryIndex({
                                                 registers.current_page,
                                             register_per_page:
                                                 registers.per_page,
-                                        },
+                                        }),
                                         { preserveState: true },
                                     );
                                 },
@@ -641,6 +663,7 @@ export default function InventoryIndex({
                     </TabsContent>
                     <TabsContent value="registers">
                         <DataTableShell
+                            sort={registersSort}
                             data={registers.data}
                             columns={registerColumns}
                             getRowKey={(register) => register.id}
@@ -666,14 +689,14 @@ export default function InventoryIndex({
                                     setSelectedRegisters([]);
                                     router.get(
                                         '/inventaris/inventory',
-                                        {
+                                        preserveTableSort({
                                             ...filters,
                                             view: 'registers',
                                             page: items.current_page,
                                             per_page: items.per_page,
                                             register_per_page: perPage,
                                             register_page: 1,
-                                        },
+                                        }),
                                         { preserveState: true },
                                     );
                                 },

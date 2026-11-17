@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InventoryItem;
 use App\Models\InventoryRoom;
 use App\Models\InventoryUnit;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -37,6 +39,13 @@ class InventoryRoomController extends Controller
         if ($placement === 'unassigned') {
             $query->doesntHave('units');
         }
+
+        TableSort::apply($query, $request, 'rooms', [
+            'code' => 'code',
+            'name' => 'name',
+            'unit-count' => 'units_count',
+            'description' => 'description',
+        ]);
 
         return Inertia::render('inventory-rooms/index', [
             'rooms' => $query->paginate($perPage)->withQueryString(),
@@ -184,6 +193,15 @@ class InventoryRoomController extends Controller
                     ->orWhereHas('room', fn ($roomQuery) => $roomQuery->where('name', 'like', "%{$lookupSearch}%"));
             });
         }
+
+        TableSort::apply($lookupQuery, $request, 'room_lookup', [
+            'register' => 'register',
+            'item' => InventoryItem::query()->select('nama_jenis_barang')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'condition' => 'condition',
+            'room' => InventoryRoom::query()->select('name')
+                ->whereColumn('id', 'tr_inventory_units.inventory_room_id'),
+        ]);
 
         $lookupUnits = $lookupQuery
             ->paginate($lookupPerPage, ['*'], 'lookup_page')

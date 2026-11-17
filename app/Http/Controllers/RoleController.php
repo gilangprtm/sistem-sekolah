@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,16 +22,18 @@ class RoleController extends Controller
         $module = $request->string('module')->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
 
-        $roles = Role::query()
+        $roleQuery = Role::query()
             ->with('permissions')
             ->withCount('users')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%");
             })
             ->when($module !== '', fn ($query) => $query->whereHas('permissions', fn ($permissionQuery) => $permissionQuery->where('name', 'like', "{$module}.%")))
-            ->orderBy('name')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('name');
+        $roles = TableSort::apply($roleQuery, $request, 'roles', [
+            'name' => 'name',
+            'users_count' => 'users_count',
+        ])->paginate($perPage)->withQueryString();
 
         $permissions = Permission::orderBy('name')->get(['id', 'name']);
         $modules = Permission::query()

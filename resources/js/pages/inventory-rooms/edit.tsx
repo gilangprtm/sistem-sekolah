@@ -79,6 +79,7 @@ export default function InventoryRoomsEdit({
     const [selectedForRemoval, setSelectedForRemoval] = useState<number[]>([]);
     const {
         currentLookupSearch,
+        lookupSort,
         lookupOpen,
         lookupSelectedUnits,
         paginatedSelectedUnitRows,
@@ -143,6 +144,7 @@ export default function InventoryRoomsEdit({
     ];
     const lookupColumns: DataTableColumn<Unit>[] = [
         {
+            sortKey: 'register',
             id: 'code',
             header: 'Kode Register',
             cell: (unit) => unit.display_code,
@@ -150,6 +152,7 @@ export default function InventoryRoomsEdit({
         },
         {
             id: 'item',
+            sortKey: 'item',
             header: 'Nama/Jenis',
             cell: (unit) => (
                 <>
@@ -165,12 +168,14 @@ export default function InventoryRoomsEdit({
         },
         {
             id: 'condition',
+            sortKey: 'condition',
             header: 'Kondisi',
             cell: (unit) =>
                 `${unit.condition} — ${conditionLabels[unit.condition] ?? unit.condition}`,
         },
         {
             id: 'room',
+            sortKey: 'room',
             header: 'Ruangan Saat Ini',
             cell: (unit) =>
                 unit.room === null
@@ -419,6 +424,7 @@ export default function InventoryRoomsEdit({
                         <DataTableShell
                             data={visibleUnits}
                             columns={lookupColumns}
+                            sort={lookupSort}
                             getRowKey={(unit) => unit.id}
                             emptyState="Register tidak ditemukan."
                             className="max-h-[55vh] overflow-auto"

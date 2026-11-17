@@ -26,6 +26,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -64,6 +65,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 const emptyForm: RoomForm = { name: '', code: '', description: '' };
 
 export default function InventoryRoomsIndex({ rooms, filters }: Props) {
+    const roomsSort = useTableSort('rooms', 'page');
     const [open, setOpen] = useState(false);
     const [form, setForm] = useState<RoomForm>(emptyForm);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -75,18 +77,21 @@ export default function InventoryRoomsIndex({ rooms, filters }: Props) {
     const columns: DataTableColumn<Room>[] = [
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode Ruangan',
             cell: (room) => room.code,
             cellClassName: 'font-mono text-xs',
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama Ruangan',
             cell: (room) => room.name,
             cellClassName: 'font-medium',
         },
         {
             id: 'unit-count',
+            sortKey: 'unit-count',
             header: 'Jumlah Unit',
             cell: (room) => room.units_count,
             headerClassName: 'text-right',
@@ -94,6 +99,7 @@ export default function InventoryRoomsIndex({ rooms, filters }: Props) {
         },
         {
             id: 'description',
+            sortKey: 'description',
             header: 'Keterangan',
             cell: (room) => room.description || '-',
         },
@@ -114,7 +120,7 @@ export default function InventoryRoomsIndex({ rooms, filters }: Props) {
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/inventaris/inventory-rooms', params, {
+        router.get('/inventaris/inventory-rooms', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -251,6 +257,7 @@ export default function InventoryRoomsIndex({ rooms, filters }: Props) {
                 <DataTableShell
                     data={rooms.data}
                     columns={columns}
+                    sort={roomsSort}
                     getRowKey={(room) => room.id}
                     emptyState={
                         <>

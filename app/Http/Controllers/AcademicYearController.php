@@ -9,6 +9,7 @@ use App\Models\HomeroomSeat;
 use App\Models\StudentPlacement;
 use App\Models\UasLink;
 use App\Models\YearClass;
+use App\Support\TableSort;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class AcademicYearController extends Controller
         $search = $request->string('search')->trim()->toString();
         $status = $request->string('status')->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $years = AcademicYear::query()
+        $yearQuery = AcademicYear::query()
             ->with('periods')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
@@ -38,9 +39,13 @@ class AcademicYearController extends Controller
                 });
             })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->orderByDesc('year')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderByDesc('year');
+        $years = TableSort::apply($yearQuery, $request, 'years', [
+            'year' => 'year',
+            'status' => 'status',
+            'start_date' => 'start_date',
+            'end_date' => 'end_date',
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('academic-years/index', [
             'years' => $years,

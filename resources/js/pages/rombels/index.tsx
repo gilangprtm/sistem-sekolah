@@ -19,6 +19,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -50,6 +51,7 @@ export default function RombelsIndex({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('rombels', 'page');
     const confirm = useConfirmation();
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
@@ -68,7 +70,7 @@ export default function RombelsIndex({
         ...(status ? { status } : {}),
     });
     const navigate = (values: Record<string, string | number>) =>
-        router.get('/kurikulum/rombels', values, {
+        router.get('/kurikulum/rombels', preserveTableSort(values), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -98,18 +100,26 @@ export default function RombelsIndex({
     const columns: DataTableColumn<Rombel>[] = [
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode',
             cell: (rombel) => rombel.code,
             cellClassName: 'font-medium',
         },
-        { id: 'name', header: 'Nama', cell: (rombel) => rombel.name },
+        {
+            id: 'name',
+            header: 'Nama',
+            sortKey: 'name',
+            cell: (rombel) => rombel.name,
+        },
         {
             id: 'grade',
+            sortKey: 'grade',
             header: 'Tingkat',
             cell: (rombel) => rombel.grade_level,
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (rombel) => (rombel.status === 'active' ? 'Aktif' : 'Arsip'),
         },
@@ -217,6 +227,7 @@ export default function RombelsIndex({
                 <DataTableShell
                     data={rombels.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(rombel) => rombel.id}
                     emptyState="Tidak ada data rombel."
                     selection={{

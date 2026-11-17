@@ -11,6 +11,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\LmsCourseContent;
 use App\Services\LmsCourseLifecycle;
+use App\Support\TableSort;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,7 +46,14 @@ class LmsCourseDesignController extends Controller
                 })))
             ->when($subjectId > 0, fn (Builder $query) => $query->where('subject_id', $subjectId))
             ->when($gradeLevel !== '', fn (Builder $query) => $query->where('grade_level', $gradeLevel))
-            ->orderByDesc('updated_at')->orderByDesc('id')->paginate($perPage)->withQueryString()
+            ->orderByDesc('updated_at')->orderByDesc('id')
+            ->tap(fn ($query) => TableSort::apply($query, $request, 'lms_design', [
+                'course' => LmsCourseRevision::query()->select('title')->whereColumn('course_id', 'm_lms_courses.id')->orderByDesc('revision_number')->limit(1),
+                'revision' => LmsCourse::query()->from('m_lms_courses as sort_course')->selectRaw("CASE WHEN sort_course.approved_revision_id IS NOT NULL THEN 'active' ELSE 'draft' END")->whereColumn('sort_course.id', 'm_lms_courses.id'),
+                'designer' => Teacher::query()->select('full_name')->whereColumn('m_teacher.id', 'm_lms_courses.created_by'),
+                'updated' => 'updated_at',
+            ]))
+            ->paginate($perPage)->withQueryString()
             ->through(fn (LmsCourse $course): array => [
                 'id' => $course->id, 'title' => $course->latestRevision->title ?? $course->title,
                 'description' => $course->latestRevision?->description, 'subject' => $course->subject->name,

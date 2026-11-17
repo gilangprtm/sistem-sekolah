@@ -11,6 +11,7 @@ use App\Models\StudentPlacement;
 use App\Models\Teacher;
 use App\Models\YearClass;
 use App\Services\ClassStudentImporter;
+use App\Support\TableSort;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -93,7 +94,7 @@ class ManagementClassController extends Controller
 
         $lookupPerPage = min(max($request->integer('lookup_per_page', 10), 1), 50);
         $lookupSearch = $request->string('lookup_search')->trim()->toString();
-        $studentLookup = Student::query()
+        $studentLookupQuery = Student::query()
             ->where('status', 'active')
             ->when($lookupSearch !== '', function ($query) use ($lookupSearch): void {
                 $query->where(function ($studentQuery) use ($lookupSearch): void {
@@ -103,9 +104,12 @@ class ManagementClassController extends Controller
                         ->orWhere('nisn', 'like', "%{$lookupSearch}%");
                 });
             })
-            ->orderBy('full_name')
-            ->paginate($lookupPerPage, ['id', 'nis', 'nisn', 'full_name'], 'lookup_page')
-            ->withQueryString();
+            ->orderBy('full_name');
+        $studentLookup = TableSort::apply($studentLookupQuery, $request, 'student_lookup', [
+            'name' => 'full_name',
+            'nis' => 'nis',
+            'nisn' => 'nisn',
+        ])->paginate($lookupPerPage, ['id', 'nis', 'nisn', 'full_name'], 'lookup_page')->withQueryString();
 
         return Inertia::render('management-class/manage', [
             'years' => $years,
@@ -142,6 +146,22 @@ class ManagementClassController extends Controller
                     ->orWhere('grade_level', 'like', "%{$search}%"));
             })
             ->orderBy('rombel_id');
+        if ($paginate) {
+            TableSort::apply($query, $request, 'classes', [
+                'rombel' => Rombel::query()->select('code')->whereColumn('m_rombels.id', 'tr_curriculum_year_classes.rombel_id'),
+                'grade' => Rombel::query()->select('grade_level')->whereColumn('m_rombels.id', 'tr_curriculum_year_classes.rombel_id'),
+                'students' => StudentPlacement::query()->selectRaw('count(*)')
+                    ->whereColumn('tr_curriculum_student_placements.academic_year_id', 'tr_curriculum_year_classes.academic_year_id')
+                    ->whereColumn('tr_curriculum_student_placements.rombel_id', 'tr_curriculum_year_classes.rombel_id')
+                    ->where('status', 'active'),
+                'homeroom' => HomeroomAssignment::query()->select('m_teacher.full_name')
+                    ->join('m_teacher', 'm_teacher.id', '=', 'tr_curriculum_homeroom_assignments.teacher_id')
+                    ->whereColumn('tr_curriculum_homeroom_assignments.academic_year_id', 'tr_curriculum_year_classes.academic_year_id')
+                    ->whereColumn('tr_curriculum_homeroom_assignments.rombel_id', 'tr_curriculum_year_classes.rombel_id')
+                    ->where('tr_curriculum_homeroom_assignments.status', 'active')
+                    ->orderBy('tr_curriculum_homeroom_assignments.id')->limit(1),
+            ]);
+        }
         $classes = $paginate ? $query->paginate($perPage)->withQueryString() : $query->get();
         $classRows = $classes instanceof LengthAwarePaginator ? $classes->getCollection() : $classes;
 

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 
 export type InventoryRoomUnit = {
     id: number;
@@ -33,6 +34,7 @@ export function useInventoryRoomUnitSelection({
     initialSelectedUnits = [],
     initialSelectedUnitDetails = {},
 }: UseInventoryRoomUnitSelectionOptions) {
+    const lookupSort = useTableSort('room_lookup', 'lookup_page');
     const [selectedUnits, setSelectedUnits] =
         useState<number[]>(initialSelectedUnits);
     const [selectedUnitDetails, setSelectedUnitDetails] = useState<
@@ -75,11 +77,11 @@ export function useInventoryRoomUnitSelection({
     const loadLookupPage = (page: number, perPage = lookupUnits.per_page) => {
         router.get(
             lookupUrl,
-            {
+            preserveTableSort({
                 lookup_search: currentLookupSearch || undefined,
                 lookup_page: page,
                 lookup_per_page: perPage,
-            },
+            }),
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
@@ -140,6 +142,7 @@ export function useInventoryRoomUnitSelection({
 
     return {
         currentLookupSearch,
+        lookupSort,
         lookupOpen,
         lookupSelectedUnits,
         paginatedSelectedUnitRows,

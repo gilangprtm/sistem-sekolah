@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -50,6 +51,7 @@ export default function ManagementClass({
     classes,
     filters,
 }: Props) {
+    const tableSort = useTableSort('classes', 'page');
     const [search, setSearch] = useState(filters.search ?? '');
     const [yearId, setYearId] = useState(
         filters.academic_year_id?.toString() ??
@@ -73,7 +75,7 @@ export default function ManagementClass({
     };
 
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kurikulum/management-class', params, {
+        router.get('/kurikulum/management-class', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -94,22 +96,26 @@ export default function ManagementClass({
     const columns: DataTableColumn<ClassRow>[] = [
         {
             id: 'rombel',
+            sortKey: 'rombel',
             header: 'Rombel',
             cell: (item) => item.rombel.code,
             cellClassName: 'font-medium',
         },
         {
             id: 'grade',
+            sortKey: 'grade',
             header: 'Tingkat',
             cell: (item) => item.rombel.grade_level,
         },
         {
             id: 'students',
+            sortKey: 'students',
             header: 'Jumlah Siswa',
             cell: (item) => item.student_placements_count,
         },
         {
             id: 'homeroom',
+            sortKey: 'homeroom',
             header: 'Wali Kelas',
             cell: (item) =>
                 item.homeroom_assignments[0]?.teacher?.full_name ??
@@ -189,6 +195,7 @@ export default function ManagementClass({
                 <DataTableShell
                     data={classes.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(item) => item.id}
                     emptyState="Belum ada data kelas."
                     selection={{

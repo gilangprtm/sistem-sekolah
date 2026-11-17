@@ -11,6 +11,7 @@ use App\Models\TeacherAgenda;
 use App\Models\TeacherStudentNote;
 use App\Services\StudentAttendanceService;
 use App\Services\TeacherAgendaService;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,9 @@ class AgendaController extends Controller
             'history' => $teacher === null ? null : TeacherAgenda::query()
                 ->where('teacher_id', $teacher->id)
                 ->orderByDesc('agenda_date')->orderByDesc('id')
+                ->tap(fn ($query) => TableSort::apply($query, $request, 'agendas', [
+                    'date' => 'agenda_date', 'material' => 'material',
+                ]))
                 ->paginate((int) ($pagination['per_page'] ?? 10))->withQueryString()
                 ->through(fn (TeacherAgenda $agenda): array => [
                     'id' => $agenda->id,

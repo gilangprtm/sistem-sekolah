@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\TeacherRequest;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +20,7 @@ class TeacherController extends Controller
         $gender = $request->string('gender')->toString();
         $status = $request->string('status')->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $teachers = Teacher::query()
+        $teacherQuery = Teacher::query()
             ->with('user:id,email')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
@@ -33,9 +34,16 @@ class TeacherController extends Controller
             ->when($staffType !== '', fn ($query) => $query->where('staff_type', $staffType))
             ->when($gender !== '', fn ($query) => $query->where('gender', $gender))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->orderBy('full_name')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('full_name');
+        $teachers = TableSort::apply($teacherQuery, $request, 'teachers', [
+            'name' => 'full_name',
+            'type' => 'staff_type',
+            'nip' => 'nip',
+            'nuptk' => 'nuptk',
+            'account' => User::query()->select('email')->whereColumn('users.id', 'm_teacher.user_id'),
+            'gender' => 'gender',
+            'status' => 'status',
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('teachers/index', [
             'teachers' => $teachers,

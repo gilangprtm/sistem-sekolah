@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\RombelRequest;
 use App\Models\Rombel;
+use App\Support\TableSort;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,16 @@ class RombelController extends Controller
         $search = $request->string('search')->trim()->toString();
         $status = $request->string('status')->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $rombels = Rombel::query()
+        $rombelQuery = Rombel::query()
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->orderBy('grade_level')->orderBy('parallel_code')->orderBy('id')
-            ->paginate($perPage)->withQueryString();
+            ->orderBy('grade_level')->orderBy('parallel_code')->orderBy('id');
+        $rombels = TableSort::apply($rombelQuery, $request, 'rombels', [
+            'code' => 'code',
+            'name' => 'name',
+            'grade' => 'grade_level',
+            'status' => 'status',
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('rombels/index', [
             'rombels' => $rombels,

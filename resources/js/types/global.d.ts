@@ -1,4 +1,5 @@
 import type { PreferenceValueMap } from '@/lib/preferences/preferences-config';
+import type { TableSortState } from '@/lib/table-sort';
 import type { Auth } from '@/types/auth';
 
 declare module 'react' {
@@ -15,6 +16,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             preferences: PreferenceValueMap;
+            tableSorts?: Record<string, TableSortState>;
             [key: string]: unknown;
         };
     }

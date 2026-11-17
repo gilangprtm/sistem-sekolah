@@ -41,6 +41,7 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import {
     canonicalizeRupiahInput,
@@ -108,6 +109,7 @@ export default function KantinBarangIndex({
     const [editing, setEditing] = useState<Barang | null>(null);
     const [form, setForm] = useState(initialForm);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const sort = useTableSort('products');
     const [requestError, setRequestError] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -136,7 +138,7 @@ export default function KantinBarangIndex({
     };
 
     const navigate = (params: Record<string, string | number>) =>
-        router.get('/kantin/barang', params, {
+        router.get('/kantin/barang', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -285,37 +287,44 @@ export default function KantinBarangIndex({
         },
         {
             id: 'code',
+            sortKey: 'code',
             header: 'Kode',
             cell: (barang) => barang.kode_barang,
             cellClassName: 'font-medium',
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama',
             cell: (barang) => barang.name,
         },
         {
             id: 'category',
+            sortKey: 'category',
             header: 'Kategori',
             cell: (barang) => barang.category.name,
         },
         {
             id: 'brand',
+            sortKey: 'brand',
             header: 'Brand',
             cell: (barang) => barang.brand ?? '—',
         },
         {
             id: 'unit',
+            sortKey: 'unit',
             header: 'Satuan',
             cell: (barang) => barang.satuan,
         },
         {
             id: 'price',
+            sortKey: 'price',
             header: 'Harga',
             cell: (barang) => formatRupiah(barang.harga),
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (barang) => (barang.status === 'active' ? 'Aktif' : 'Arsip'),
         },
@@ -398,6 +407,7 @@ export default function KantinBarangIndex({
                     data={barangs.data}
                     columns={columns}
                     getRowKey={(barang) => barang.id}
+                    sort={sort}
                     emptyState="Belum ada barang Kantin."
                     selection={{
                         selectedKeys: selected,

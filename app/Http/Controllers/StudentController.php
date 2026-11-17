@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AutoLinkStudentAccounts;
 use App\Services\StudentCsvImporter;
 use App\Services\XlsxWriter;
+use App\Support\TableSort;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -265,9 +266,15 @@ class StudentController extends Controller
     {
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
 
-        return $this->studentQuery($request, $angkatanOptions)
-            ->paginate($perPage)
-            ->withQueryString();
+        return TableSort::apply($this->studentQuery($request, $angkatanOptions), $request, 'students', [
+            'name' => 'full_name',
+            'identity' => 'nis',
+            'nisn' => 'nisn',
+            'cohort' => 'tahun_angkatan',
+            'account' => User::query()->select('email')->whereColumn('users.id', 'm_students.user_id'),
+            'gender' => 'gender',
+            'status' => 'status',
+        ])->paginate($perPage)->withQueryString();
     }
 
     /**

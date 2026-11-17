@@ -11,6 +11,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -58,6 +59,7 @@ export default function TeachersIndex({
     filters,
     filterOptions,
 }: Props) {
+    const tableSort = useTableSort('teachers', 'page');
     const [selected, setSelected] = useState<number[]>([]);
     const [search, setSearch] = useState(filters.search ?? '');
     const [staffType, setStaffType] = useState(filters.staff_type ?? '');
@@ -87,7 +89,7 @@ export default function TeachersIndex({
     };
 
     const navigate = (params: Record<string, string | number>) => {
-        router.get('/teachers', params, {
+        router.get('/teachers', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -130,35 +132,41 @@ export default function TeachersIndex({
     const columns: DataTableColumn<Teacher>[] = [
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama',
             cell: (teacher) => teacher.full_name,
             cellClassName: 'font-medium',
         },
         {
             id: 'type',
+            sortKey: 'type',
             header: 'Jenis',
             cell: (teacher) =>
                 teacher.staff_type === 'guru' ? 'Guru' : 'Staff',
         },
         {
             id: 'nip',
+            sortKey: 'nip',
             header: 'NIP',
             cell: (teacher) => teacher.nip || '-',
             cellClassName: 'font-mono text-xs',
         },
         {
             id: 'nuptk',
+            sortKey: 'nuptk',
             header: 'NUPTK',
             cell: (teacher) => teacher.nuptk || '-',
             cellClassName: 'font-mono text-xs',
         },
         {
             id: 'account',
+            sortKey: 'account',
             header: 'Akun',
             cell: (teacher) => teacher.user?.email || 'Belum terhubung',
         },
         {
             id: 'gender',
+            sortKey: 'gender',
             header: 'Gender',
             cell: (teacher) =>
                 teacher.gender === 'L'
@@ -169,6 +177,7 @@ export default function TeachersIndex({
         },
         {
             id: 'status',
+            sortKey: 'status',
             header: 'Status',
             cell: (teacher) =>
                 teacher.status === 'active' ? 'Aktif' : 'Tidak aktif',
@@ -269,6 +278,7 @@ export default function TeachersIndex({
                 <DataTableShell
                     data={teachers.data}
                     columns={columns}
+                    sort={tableSort}
                     getRowKey={(teacher) => teacher.id}
                     emptyState={
                         <div className="flex flex-col items-center gap-2 py-8">

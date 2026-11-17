@@ -34,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModalShell from '@/components/ui/modal-shell';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import useTableSort, { preserveTableSort } from '@/hooks/use-table-sort';
 import AppLayout from '@/layouts/app-layout';
 import { update as updateSeating } from '@/routes/teacher/homeroom/seating';
 import { update as updateStudentContact } from '@/routes/teacher/homeroom/student-contact';
@@ -430,6 +431,7 @@ export default function HomeroomPage({
     canUpdateStudentContacts,
     seating,
 }: Props) {
+    const sort = useTableSort('homeroom');
     const [selected, setSelected] = useState<number[]>([]);
     const [viewingStudentId, setViewingStudentId] = useState<number | null>(
         null,
@@ -528,7 +530,7 @@ export default function HomeroomPage({
             : 'Belum ada siswa aktif di kelas ini.';
 
     const navigate = (params: Record<string, number>) =>
-        router.get('/guru/wali-kelas', params, {
+        router.get('/guru/wali-kelas', preserveTableSort(params), {
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -543,12 +545,14 @@ export default function HomeroomPage({
         },
         {
             id: 'name',
+            sortKey: 'name',
             header: 'Nama siswa',
             cell: (student: Student) => student.full_name ?? '—',
             cellClassName: 'font-medium',
         },
         {
             id: 'nis',
+            sortKey: 'nis',
             header: 'NIS',
             cell: (student: Student) => student.nis ?? '—',
         },
@@ -635,6 +639,7 @@ export default function HomeroomPage({
                                     data={students.data}
                                     columns={columns}
                                     getRowKey={(student) => student.id}
+                                    sort={sort}
                                     emptyState={emptyMessage}
                                     selection={{
                                         selectedKeys: selected,

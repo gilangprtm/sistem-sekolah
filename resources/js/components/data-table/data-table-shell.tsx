@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import DataTableEmptyState from '@/components/data-table/data-table-empty-state';
 import DataTablePagination from '@/components/data-table/data-table-pagination';
@@ -13,6 +14,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { nextTableSort } from '@/lib/table-sort';
+import type { TableSortControl } from '@/lib/table-sort';
 import { cn } from '@/lib/utils';
 
 type PaginatedResource = {
@@ -24,6 +27,7 @@ type PaginatedResource = {
 
 export type DataTableColumn<Row> = {
     id: string;
+    sortKey?: string;
     header: ReactNode;
     cell: (row: Row, index: number) => ReactNode;
     headerClassName?: string;
@@ -69,6 +73,7 @@ type GenericDataTableShellProps<Row, RowKey extends string | number> = {
     selection?: DataTableSelection<Row, RowKey>;
     rowActions?: DataTableRowAction<Row>;
     pagination?: DataTablePaginationOptions;
+    sort?: TableSortControl;
     tableClassName?: string;
     className?: string;
 };
@@ -107,6 +112,7 @@ export default function DataTableShell<
         selection,
         rowActions,
         pagination,
+        sort,
         tableClassName,
         className,
     } = props;
@@ -196,8 +202,65 @@ export default function DataTableShell<
                                 <TableHead
                                     key={column.id}
                                     className={column.headerClassName}
+                                    aria-sort={
+                                        sort && column.sortKey
+                                            ? sort.state?.key === column.sortKey
+                                                ? sort.state.direction === 'asc'
+                                                    ? 'ascending'
+                                                    : 'descending'
+                                                : 'none'
+                                            : undefined
+                                    }
                                 >
-                                    {column.header}
+                                    {sort && column.sortKey ? (
+                                        <button
+                                            type="button"
+                                            className="inline-flex min-h-10 items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
+                                            onClick={() =>
+                                                sort.onChange(
+                                                    nextTableSort(
+                                                        sort.state,
+                                                        column.sortKey ??
+                                                            column.id,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            {column.header}
+                                            {sort.state?.key ===
+                                            column.sortKey ? (
+                                                sort.state.direction ===
+                                                'asc' ? (
+                                                    <ArrowUp
+                                                        aria-hidden="true"
+                                                        className="size-4"
+                                                    />
+                                                ) : (
+                                                    <ArrowDown
+                                                        aria-hidden="true"
+                                                        className="size-4"
+                                                    />
+                                                )
+                                            ) : (
+                                                <ArrowUpDown
+                                                    aria-hidden="true"
+                                                    className="size-4 text-muted-foreground"
+                                                />
+                                            )}
+                                            <span className="sr-only">
+                                                {sort.state?.key ===
+                                                    column.sortKey &&
+                                                sort.state.direction === 'desc'
+                                                    ? 'Kembalikan urutan awal'
+                                                    : sort.state?.key ===
+                                                        column.sortKey
+                                                      ? 'Urutkan menurun'
+                                                      : 'Urutkan menaik'}
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        column.header
+                                    )}
                                 </TableHead>
                             ))}
                             {rowActions && (

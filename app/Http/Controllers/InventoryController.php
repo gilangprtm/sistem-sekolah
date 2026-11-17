@@ -11,6 +11,7 @@ use App\Models\InventoryUnit;
 use App\Models\TangibleAssetType;
 use App\Services\RegisterGeneratorService;
 use App\Support\RupiahAmount;
+use App\Support\TableSort;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -147,7 +148,22 @@ class InventoryController extends Controller
         }
 
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $items = $query->orderBy('kode_barang')->paginate($perPage)->withQueryString();
+        $query->orderBy('kode_barang');
+        TableSort::apply($query, $request, 'inventory', [
+            'code' => 'kode_barang',
+            'register' => InventoryUnit::query()->selectRaw('MIN(register)')
+                ->whereColumn('inventory_item_id', 'tr_inventory_items.id'),
+            'name' => 'nama_jenis_barang',
+            'brand' => 'merk_type',
+            'year' => 'tahun_pembelian',
+            'category' => Category::query()->select('name')
+                ->whereColumn('id', 'tr_inventory_items.inventory_category_id'),
+            'type' => InventoryType::query()->select('name')
+                ->whereColumn('id', 'tr_inventory_items.inventory_type_id'),
+            'quantity' => 'units_count',
+            'price' => 'harga',
+        ]);
+        $items = $query->paginate($perPage)->withQueryString();
 
         $registerQuery = InventoryUnit::query()
             ->with(['item:id,kode_barang,nama_jenis_barang,merk_type,tahun_pembelian,harga'])
@@ -196,6 +212,20 @@ class InventoryController extends Controller
         }
 
         $registerPerPage = min(max($request->integer('register_per_page', 10), 1), 50);
+        TableSort::apply($registerQuery, $request, 'registers', [
+            'item-code' => InventoryItem::query()->select('kode_barang')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'register' => 'register',
+            'name' => InventoryItem::query()->select('nama_jenis_barang')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'brand' => InventoryItem::query()->select('merk_type')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'year' => InventoryItem::query()->select('tahun_pembelian')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'price' => InventoryItem::query()->select('harga')
+                ->whereColumn('id', 'tr_inventory_units.inventory_item_id'),
+            'condition' => 'condition',
+        ]);
         $registers = $registerQuery
             ->paginate($registerPerPage, ['*'], 'register_page')
             ->withQueryString();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SubjectRequest;
 use App\Models\Subject;
+use App\Support\TableSort;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,15 +19,20 @@ class SubjectController extends Controller
         $search = $request->string('search')->trim()->toString();
         $status = $request->string('status')->toString();
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
-        $subjects = Subject::query()
+        $subjectQuery = Subject::query()
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
                 $query->where('code', 'like', "%{$search}%")
                     ->orWhere('name', 'like', "%{$search}%");
             }))
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->orderBy('name')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->orderBy('name');
+        $subjects = TableSort::apply($subjectQuery, $request, 'subjects', [
+            'code' => 'code',
+            'name' => 'name',
+            'status' => 'status',
+            'jp_per_class' => 'jp_per_class',
+            'allow_combined' => 'allow_combined',
+        ])->paginate($perPage)->withQueryString();
 
         return Inertia::render('subjects/index', [
             'subjects' => $subjects,
