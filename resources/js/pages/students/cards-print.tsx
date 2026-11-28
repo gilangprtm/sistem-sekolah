@@ -34,6 +34,7 @@ type Props = {
         gender?: string;
         status?: string;
         tahun_angkatan?: string;
+        rombel_id?: string;
     };
 };
 

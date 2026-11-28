@@ -237,6 +237,62 @@ class StudentCardTest extends TestCase
                 ->where('filterOptions.angkatans', [2024, 2025]));
     }
 
+    public function test_student_cards_class_filter_uses_only_active_year_active_placements(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Super Admin');
+        $activeYear = AcademicYear::query()->create(['year' => '2026/2027', 'status' => 'active']);
+        $oldYear = AcademicYear::query()->create(['year' => '2025/2026', 'status' => 'inactive']);
+        $selectedClass = Rombel::factory()->create(['name' => 'VII-A']);
+        $otherClass = Rombel::factory()->create(['name' => 'VII-B']);
+        $inactiveClass = Rombel::factory()->create(['name' => 'VII-C', 'status' => 'inactive']);
+        $selected = Student::factory()->create(['full_name' => 'Siswa Terpilih']);
+        $other = Student::factory()->create(['full_name' => 'Siswa Kelas Lain']);
+        $oldPlacementOnly = Student::factory()->create(['full_name' => 'Siswa Tahun Lama']);
+        $inactivePlacementOnly = Student::factory()->create(['full_name' => 'Siswa Penempatan Nonaktif']);
+
+        StudentPlacement::query()->create(['academic_year_id' => $activeYear->id, 'rombel_id' => $selectedClass->id, 'student_id' => $selected->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $activeYear->id, 'rombel_id' => $otherClass->id, 'student_id' => $other->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $oldYear->id, 'rombel_id' => $selectedClass->id, 'student_id' => $oldPlacementOnly->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $activeYear->id, 'rombel_id' => $selectedClass->id, 'student_id' => $inactivePlacementOnly->id, 'status' => 'inactive', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $activeYear->id, 'rombel_id' => $inactiveClass->id, 'student_id' => $inactivePlacementOnly->id, 'status' => 'active', 'started_at' => now()]);
+
+        $this->actingAs($admin)
+            ->get('/students/cards?rombel_id='.$selectedClass->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('students.data', fn ($students) => $students->pluck('full_name')->all() === ['Siswa Terpilih'])
+                ->where('filters.rombel_id', (string) $selectedClass->id)
+                ->where('filterOptions.classes', [
+                    ['value' => (string) $selectedClass->id, 'label' => 'VII-A'],
+                    ['value' => (string) $otherClass->id, 'label' => 'VII-B'],
+                ]));
+
+        $this->actingAs($admin)
+            ->get('/students/cards?rombel_id='.$inactiveClass->id)
+            ->assertInertia(fn ($page) => $page
+                ->where('students.total', 4)
+                ->where('filterOptions.classes', fn ($classes) => $classes->pluck('value')->all() === [(string) $selectedClass->id, (string) $otherClass->id]));
+    }
+
+    public function test_student_cards_has_no_class_options_or_class_filter_without_active_year(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Super Admin');
+        $year = AcademicYear::query()->create(['year' => '2025/2026', 'status' => 'inactive']);
+        $rombel = Rombel::factory()->create();
+        $student = Student::factory()->create(['full_name' => 'Siswa Tahun Nonaktif']);
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $rombel->id, 'student_id' => $student->id, 'status' => 'active', 'started_at' => now()]);
+
+        $this->actingAs($admin)
+            ->get('/students/cards?rombel_id='.$rombel->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('students.total', 1)
+                ->where('filterOptions.classes', [])
+                ->missing('filters.rombel_id'));
+    }
+
     public function test_student_cards_excel_export_applies_filters_and_uses_active_placement_for_all_matching_students(): void
     {
         $printer = User::factory()->create();
@@ -245,16 +301,23 @@ class StudentCardTest extends TestCase
         $oldYear = AcademicYear::query()->create(['year' => '2025/2026', 'status' => 'inactive']);
         $activeClass = Rombel::factory()->create(['name' => 'VII Aktif', 'code' => '7A']);
         $otherClass = Rombel::factory()->create(['name' => 'VI Lama', 'code' => '6B']);
+        $otherActiveClass = Rombel::factory()->create(['name' => 'VII Lain', 'code' => '7B']);
         $matching = Student::factory()->create(['nisn' => '112233', 'full_name' => 'Target Siswa', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'siswa.jpg']);
-        $noClass = Student::factory()->create(['nisn' => '445566', 'full_name' => 'Target Tanpa Kelas', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
+        $matchingSecond = Student::factory()->create(['nisn' => '778899', 'full_name' => 'Target Siswa Kedua', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'siswa-kedua.jpg']);
         Student::factory()->create(['full_name' => 'Target Putri', 'gender' => 'P', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
         Student::factory()->create(['full_name' => 'Target Tanpa Foto', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => null]);
-        Student::factory()->create(['full_name' => 'Siswa Lain', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
+        $otherClassStudent = Student::factory()->create(['full_name' => 'Target Kelas Lain', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
+        $oldYearStudent = Student::factory()->create(['full_name' => 'Target Tahun Lama', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
+        $inactiveStudent = Student::factory()->create(['full_name' => 'Target Penempatan Nonaktif', 'gender' => 'L', 'tahun_angkatan' => 2025, 'photo_path' => 'ada.jpg']);
 
         StudentPlacement::query()->create(['academic_year_id' => $oldYear->id, 'rombel_id' => $otherClass->id, 'student_id' => $matching->id, 'status' => 'active', 'started_at' => now()]);
         StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $activeClass->id, 'student_id' => $matching->id, 'status' => 'active', 'started_at' => now()]);
 
-        $response = $this->actingAs($printer)->get('/students/cards/download?search=Target&gender=L&tahun_angkatan=2025&photo=yes&per_page=1')
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $activeClass->id, 'student_id' => $matchingSecond->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $otherActiveClass->id, 'student_id' => $otherClassStudent->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $oldYear->id, 'rombel_id' => $activeClass->id, 'student_id' => $oldYearStudent->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $activeClass->id, 'student_id' => $inactiveStudent->id, 'status' => 'inactive', 'started_at' => now()]);
+        $response = $this->actingAs($printer)->get('/students/cards/download?search=Target&gender=L&tahun_angkatan=2025&photo=yes&rombel_id='.$activeClass->id.'&per_page=1')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             ->assertHeader('Cache-Control', 'no-store, private')
@@ -266,7 +329,7 @@ class StudentCardTest extends TestCase
         $content = ob_get_clean();
         $path = tempnam(sys_get_temp_dir(), 'student-export-test-');
         file_put_contents($path, $content);
-        $archive = new \ZipArchive();
+        $archive = new \ZipArchive;
         $this->assertTrue($archive->open($path) === true);
         $sheet = simplexml_load_string($archive->getFromName('xl/worksheets/sheet1.xml'));
         $archive->close();
@@ -285,7 +348,7 @@ class StudentCardTest extends TestCase
         }
         $this->assertSame(['NISN', 'Nama', 'Kelas'], $rowValues[3]);
         $this->assertSame(['112233', 'Target Siswa', 'VII Aktif'], $rowValues[4]);
-        $this->assertSame(['445566', 'Target Tanpa Kelas', '-'], $rowValues[5]);
+        $this->assertSame(['778899', 'Target Siswa Kedua', 'VII Aktif'], $rowValues[5]);
         $this->assertCount(6, $rowValues);
     }
 
@@ -426,6 +489,36 @@ class StudentCardTest extends TestCase
                 ->where('students', fn ($students) => $students->count() === 1
                     && $students->first()['student']['full_name'] === 'Foto Cetak')
                 ->where('filters.photo', 'yes'));
+    }
+
+    public function test_student_cards_print_uses_selected_class_and_preserves_filter(): void
+    {
+        $printer = User::factory()->create();
+        $printer->givePermissionTo('student.card.print');
+        $year = AcademicYear::query()->create(['year' => '2026/2027', 'status' => 'active']);
+        $oldYear = AcademicYear::query()->create(['year' => '2025/2026', 'status' => 'inactive']);
+        $selectedClass = Rombel::factory()->create(['name' => 'VII-A']);
+        $otherClass = Rombel::factory()->create(['name' => 'VII-B']);
+        $selected = Student::factory()->create(['full_name' => 'Siswa Cetak Terpilih']);
+        $other = Student::factory()->create(['full_name' => 'Siswa Cetak Lain']);
+        $oldYearStudent = Student::factory()->create(['full_name' => 'Siswa Cetak Tahun Lama']);
+
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $selectedClass->id, 'student_id' => $selected->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $year->id, 'rombel_id' => $otherClass->id, 'student_id' => $other->id, 'status' => 'active', 'started_at' => now()]);
+        StudentPlacement::query()->create(['academic_year_id' => $oldYear->id, 'rombel_id' => $selectedClass->id, 'student_id' => $oldYearStudent->id, 'status' => 'active', 'started_at' => now()]);
+
+        $this->actingAs($printer)
+            ->get('/students/cards/print?rombel_id='.$selectedClass->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('students/cards-print')
+                ->where('students', fn ($students) => $students->count() === 1
+                    && $students->first()['student']['id'] === $selected->id)
+                ->where('filters.rombel_id', (string) $selectedClass->id));
+
+        $source = file_get_contents(resource_path('js/pages/students/cards-print.tsx'));
+        $this->assertIsString($source);
+        $this->assertStringContainsString('rombel_id?: string;', $source);
     }
 
     public function test_student_cards_print_has_a_dedicated_print_surface_with_all_students(): void

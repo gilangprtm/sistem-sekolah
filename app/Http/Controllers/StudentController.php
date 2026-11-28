@@ -52,13 +52,20 @@ class StudentController extends Controller
     public function cards(Request $request): Response
     {
         $angkatanOptions = $this->studentAngkatanOptions();
+        $classOptions = $this->studentClassOptions();
+        $classFilter = $this->validatedClass($request->input('rombel_id'), $classOptions);
+        $filters = $request->only(['search', 'gender', 'status', 'tahun_angkatan', 'photo', 'per_page']);
+
+        if ($classFilter !== null) {
+            $filters['rombel_id'] = (string) $classFilter;
+        }
 
         return Inertia::render('students/cards', [
-            'students' => $this->paginatedStudents($request, $angkatanOptions),
-            'filters' => $request->only(['search', 'gender', 'status', 'tahun_angkatan', 'photo', 'per_page']),
+            'students' => $this->paginatedStudents($request, $angkatanOptions, $classOptions),
+            'filters' => $filters,
             'filterOptions' => array_merge(
                 $this->studentFilterOptions(),
-                ['angkatans' => $angkatanOptions],
+                ['angkatans' => $angkatanOptions, 'classes' => $classOptions],
             ),
         ]);
     }
@@ -66,14 +73,21 @@ class StudentController extends Controller
     public function cardsPrint(Request $request): Response
     {
         $angkatanOptions = $this->studentAngkatanOptions();
-        $students = $this->studentQuery($request, $angkatanOptions)
+        $classOptions = $this->studentClassOptions();
+        $classFilter = $this->validatedClass($request->input('rombel_id'), $classOptions);
+        $students = $this->studentQuery($request, $angkatanOptions, $classOptions)
             ->get()
             ->map(fn (Student $student): array => $this->cardPayload($student))
             ->values();
+        $filters = $request->only(['search', 'gender', 'status', 'tahun_angkatan', 'photo']);
+
+        if ($classFilter !== null) {
+            $filters['rombel_id'] = (string) $classFilter;
+        }
 
         return Inertia::render('students/cards-print', [
             'students' => $students,
-            'filters' => $request->only(['search', 'gender', 'status', 'tahun_angkatan', 'photo']),
+            'filters' => $filters,
         ]);
     }
 
@@ -85,14 +99,18 @@ class StudentController extends Controller
     public function downloadCardsData(Request $request, XlsxWriter $writer): StreamedResponse
     {
         $angkatanOptions = $this->studentAngkatanOptions();
-        $students = $this->studentQuery($request, $angkatanOptions)->get();
+        $classOptions = $this->studentClassOptions();
+        $students = $this->studentQuery($request, $angkatanOptions, $classOptions)->get();
         $activeYear = AcademicYear::query()->where('status', 'active')->first();
         $placements = $activeYear === null ? collect() : StudentPlacement::query()
             ->with('rombel:id,name,code')
             ->where('academic_year_id', $activeYear->id)
             ->where('status', 'active')
+            ->whereHas('rombel', fn ($rombel) => $rombel->where('status', 'active'))
             ->whereIn('student_id', $students->modelKeys())
+            ->latest('started_at')
             ->get()
+            ->unique('student_id')
             ->keyBy('student_id');
         $rows = [
             ['Data Kartu Pelajar'],
@@ -260,13 +278,14 @@ class StudentController extends Controller
 
     /**
      * @param  array<int, int>|null  $angkatanOptions
+     * @param  array<int, array{value: string, label: string}>|null  $classOptions
      * @return LengthAwarePaginator<int, Student>
      */
-    private function paginatedStudents(Request $request, ?array $angkatanOptions = null): LengthAwarePaginator
+    private function paginatedStudents(Request $request, ?array $angkatanOptions = null, ?array $classOptions = null): LengthAwarePaginator
     {
         $perPage = min(max($request->integer('per_page', 10), 1), 50);
 
-        return TableSort::apply($this->studentQuery($request, $angkatanOptions), $request, 'students', [
+        return TableSort::apply($this->studentQuery($request, $angkatanOptions, $classOptions), $request, 'students', [
             'name' => 'full_name',
             'identity' => 'nis',
             'nisn' => 'nisn',
@@ -279,9 +298,10 @@ class StudentController extends Controller
 
     /**
      * @param  array<int, int>|null  $angkatanOptions
+     * @param  array<int, array{value: string, label: string}>|null  $classOptions
      * @return Builder<Student>
      */
-    private function studentQuery(Request $request, ?array $angkatanOptions = null): Builder
+    private function studentQuery(Request $request, ?array $angkatanOptions = null, ?array $classOptions = null): Builder
     {
         $search = $request->string('search')->trim()->toString();
         $gender = $request->string('gender')->toString();
@@ -293,6 +313,8 @@ class StudentController extends Controller
             ? null
             : $this->validatedAngkatan($request->input('tahun_angkatan'), $angkatanOptions);
         $photo = $angkatanOptions === null ? '' : $request->string('photo')->toString();
+        $rombelId = $classOptions === null ? null : $this->validatedClass($request->input('rombel_id'), $classOptions);
+        $activeYear = $classOptions === null ? null : AcademicYear::query()->where('status', 'active')->first();
 
         return Student::query()
             ->with('user:id,name,email')
@@ -313,6 +335,12 @@ class StudentController extends Controller
             ->when($photo === 'no', fn ($query) => $query->where(function ($query): void {
                 $query->whereNull('photo_path')->orWhere('photo_path', '');
             }))
+            ->when($rombelId !== null && $activeYear !== null, fn ($query) => $query->whereIn('id', StudentPlacement::query()
+                ->where('academic_year_id', $activeYear->id)
+                ->where('rombel_id', $rombelId)
+                ->where('status', 'active')
+                ->whereHas('rombel', fn ($rombel) => $rombel->where('status', 'active'))
+                ->select('student_id')))
             ->orderBy('full_name');
     }
 
@@ -329,6 +357,49 @@ class StudentController extends Controller
             ->map(static fn (int $year): int => $year)
             ->values()
             ->all();
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function studentClassOptions(): array
+    {
+        $activeYear = AcademicYear::query()->where('status', 'active')->first();
+
+        if ($activeYear === null) {
+            return [];
+        }
+
+        return StudentPlacement::query()
+            ->with('rombel:id,name,code')
+            ->where('academic_year_id', $activeYear->id)
+            ->where('status', 'active')
+            ->whereHas('rombel', fn ($rombel) => $rombel->where('status', 'active'))
+            ->get()
+            ->pluck('rombel')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($rombel) => $rombel->name ?: $rombel->code)
+            ->map(fn ($rombel): array => [
+                'value' => (string) $rombel->id,
+                'label' => $rombel->name ?: $rombel->code,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array{value: string, label: string}>  $classOptions
+     */
+    private function validatedClass(mixed $value, array $classOptions): ?int
+    {
+        if ((! is_string($value) && ! is_int($value)) || ! preg_match('/^\d+$/', (string) $value)) {
+            return null;
+        }
+
+        $rombelId = (int) $value;
+
+        return in_array((string) $rombelId, array_column($classOptions, 'value'), true) ? $rombelId : null;
     }
 
     /**

@@ -38,10 +38,12 @@ type Props = {
         status?: string;
         tahun_angkatan?: string;
         photo?: string;
+        rombel_id?: string;
     };
     filterOptions: {
         genders: FilterOption[];
         angkatans: number[];
+        classes: FilterOption[];
     };
 };
 
@@ -62,6 +64,7 @@ export default function StudentCards({
     const canPrint =
         auth?.roles?.includes('Super Admin') ||
         auth?.permissions?.includes('student.card.print');
+    const [rombelId, setRombelId] = useState(filters.rombel_id ?? '');
     const [search, setSearch] = useState(filters.search ?? '');
     const [gender, setGender] = useState(filters.gender ?? '');
     const [tahunAngkatan, setTahunAngkatan] = useState(
@@ -83,6 +86,10 @@ export default function StudentCards({
 
         if (tahunAngkatan) {
             params.tahun_angkatan = tahunAngkatan;
+        }
+
+        if (rombelId) {
+            params.rombel_id = rombelId;
         }
 
         if (photo) {
@@ -108,6 +115,7 @@ export default function StudentCards({
         setSearch('');
         setGender('');
         setTahunAngkatan('');
+        setRombelId('');
         setPhoto('');
         navigate({ page: 1, per_page: students.per_page });
     };
@@ -255,6 +263,20 @@ export default function StudentCards({
                                 placeholder="Semua"
                                 searchPlaceholder="Cari angkatan..."
                                 emptyMessage="Angkatan tidak ditemukan."
+                            />
+                        </div>
+                        <div className="grid min-w-0 flex-[1_1_12rem] gap-2">
+                            <Label>Kelas</Label>
+                            <SearchableCombobox
+                                value={rombelId}
+                                options={[
+                                    { value: '', label: 'Semua' },
+                                    ...filterOptions.classes,
+                                ]}
+                                onChange={setRombelId}
+                                placeholder="Semua kelas"
+                                searchPlaceholder="Cari kelas..."
+                                emptyMessage="Kelas tidak ditemukan."
                             />
                         </div>
                         <div className="grid min-w-0 flex-[1_1_12rem] gap-2">
